@@ -288,3 +288,16 @@ alert-memory: "⚠️ Высокое использование памяти: **
 # Text shown for alert memory.
 alert-players: "🎉 В сети **{count}** игроков — достигнута отметка {milestone}!"
 # Text shown for alert players.
+
+staffchat-to-discord: "**{player}** » {message}"
+# Staff chat line posted in the staff channel; keep {player} and {message}.
+presence-players: "{online}/{max} игроков онлайн"
+# Bot activity text; keep {online} and {max}. Reload applies.
+channel-topic: "🟢 {online}/{max} игроков онлайн · TPS {tps} · Minecraft {version}"
+# Live channel topic; keep {online}, {max}, {tps} and {version}.
+channel-topic-offline: "🔴 Сервер выключен."
+# Channel topic after a normal shutdown.
+status-card-uptime: "Время работы"
+# Status card uptime label.
+whois-title: "Поиск игрока"
+# Heading of the private /whois reply.

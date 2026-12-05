@@ -37,7 +37,9 @@ public final class DyDiscord extends JavaPlugin implements Listener {
     private Configuration configuration;private Store store;private Linking linking;private Audit audit;private Bot bot;private ConsoleBridge console;private dev.dydiscord.update.UpdateChecker updates;private dev.dydiscord.chat.ChatBridge chat;private dev.dydiscord.chat.ChatEvents chatEvents;
     private volatile String initializationLanguage="en";
     public String diagnosticLanguage(){return initializationLanguage;}
-    private volatile boolean ready,closing,initializationFailed;private long sessionCounter;
+    private volatile boolean ready,closing,initializationFailed;
+    /** Folia fires joins on several region threads at once, so the session counter must be atomic. */
+    private final java.util.concurrent.atomic.AtomicLong sessionCounter=new java.util.concurrent.atomic.AtomicLong();
     private dev.dydiscord.roles.RoleEngine roles;private dev.dydiscord.roles.RoleCommands roleCommands;
     private dev.dydiscord.boost.BoostBridge boosts;private dev.dydiscord.boost.BoostStore boostStore;
     private dev.dydiscord.reward.LinkRewardStore rewardStore;private dev.dydiscord.reward.LinkRewardService linkRewards;
@@ -50,6 +52,9 @@ public final class DyDiscord extends JavaPlugin implements Listener {
     private final Map<UUID,Store.Link> onlineLinks=new ConcurrentHashMap<>();
     /** 1.4.0: tickets, health alerts and Discord -> Minecraft groups; the feature data file is only created when used. */
     private dev.dydiscord.storage.FeatureStore featureStore;private dev.dydiscord.support.Tickets tickets;private dev.dydiscord.alerts.Alerts alerts;private volatile dev.dydiscord.roles.DiscordGroups discordGroups;
+    /** 1.5.0: staff chat, and the player-count presence with the live channel topic. */
+    private dev.dydiscord.chat.StaffChat staffChat;private dev.dydiscord.discord.ServerActivity activity;
+    public dev.dydiscord.chat.StaffChat staffChat(){return staffChat;}
     public dev.dydiscord.support.Tickets tickets(){return tickets;}public dev.dydiscord.roles.DiscordGroups discordGroups(){return discordGroups;}
     private StatusCard statusCard;private dev.dydiscord.hook.PluginLogs pluginLogs;private dev.dydiscord.hook.PlaceholderHook placeholders;private dev.dydiscord.bstats.bukkit.Metrics metrics;
     private final Set<String> warnedTranslations=ConcurrentHashMap.newKeySet();
@@ -64,9 +69,10 @@ public final class DyDiscord extends JavaPlugin implements Listener {
         getServer().getPluginManager().registerEvents(this,this);
         cheatCheck=new dev.dydiscord.moderation.CheatCheck(this);reports=new dev.dydiscord.moderation.Reports(this);accountSync=new dev.dydiscord.moderation.AccountSync(this);
         featureStore=new dev.dydiscord.storage.FeatureStore(getDataFolder().toPath().resolve("data/features.db"));tickets=new dev.dydiscord.support.Tickets(this,featureStore);alerts=new dev.dydiscord.alerts.Alerts(this);
-        for(var command:Map.of("cheatcheck",(TabExecutor)cheatCheck,"report",reports,"ticket",tickets).entrySet()){PluginCommand registered=Objects.requireNonNull(getCommand(command.getKey()));registered.setExecutor(command.getValue());registered.setTabCompleter(command.getValue());}
+        staffChat=new dev.dydiscord.chat.StaffChat(this);activity=new dev.dydiscord.discord.ServerActivity(this);
+        for(var command:Map.of("cheatcheck",(TabExecutor)cheatCheck,"report",reports,"ticket",tickets,"staffchat",staffChat).entrySet()){PluginCommand registered=Objects.requireNonNull(getCommand(command.getKey()));registered.setExecutor(command.getValue());registered.setTabCompleter(command.getValue());}
         for(Listener listener:List.of(cheatCheck,accountSync,tickets,new dev.dydiscord.moderation.JoinGate(this)))getServer().getPluginManager().registerEvents(listener,this);
-        for(Player p:getServer().getOnlinePlayers())sessions.put(p.getUniqueId(),++sessionCounter);
+        for(Player p:getServer().getOnlinePlayers())sessions.put(p.getUniqueId(),sessionCounter.incrementAndGet());
         submit(()->{
             initializationLanguage=ConsoleDiagnostics.detectLanguage(getDataFolder().toPath());configuration.load();translationWarnings();store=new Store(getDataFolder().toPath().resolve("data/dydiscord.db"));preferences.putAll(store.preferences());store.accountListener(this::accountChanged);for(UUID online:sessions.keySet())store.byUuid(online).ifPresent(link->{if(sessions.containsKey(online))onlineLinks.put(online,link);});
             audit=new Audit(getDataFolder().toPath().resolve("logs"),clock);linking=new Linking(store,clock,new SecureRandom());bot=new Bot(this);console=new ConsoleBridge(this);chat=new dev.dydiscord.chat.ChatBridge(this);chatEvents=new dev.dydiscord.chat.ChatEvents(this);
@@ -81,7 +87,7 @@ public final class DyDiscord extends JavaPlugin implements Listener {
             communityCommands=new dev.dydiscord.community.CommunityCommands(this);
             try{giveaways=new dev.dydiscord.giveaway.GiveawayService(this);}catch(Exception failure){error(failure);getLogger().warning(ConsoleDiagnostics.text(this,"error-giveaway-data",Map.of()));}
             statusCard=new StatusCard(this);pluginLogs=new dev.dydiscord.hook.PluginLogs(this);
-            mainValue(()->{ready=true;getLogger().info("DyDiscord "+getDescription().getVersion()+" enabled!");console.attach();chatEvents.register();chat.start();statusCard.refresh();alerts.refresh();pluginLogs.hookAll();placeholders();startMetrics();return null;});
+            mainValue(()->{ready=true;getLogger().info("DyDiscord "+getDescription().getVersion()+" enabled!");console.attach();chatEvents.register();chat.start();statusCard.refresh();alerts.refresh();activity.refresh();pluginLogs.hookAll();placeholders();startMetrics();return null;});
             roles.start();discordGroups.start();if(boosts!=null)boosts.start();updates=new dev.dydiscord.update.UpdateChecker(this);updates.refresh();bot.start();return null;
         }).exceptionally(e->{initializationFailed=true;warn("startup-failed");error(e);getLogger().severe(ConsoleDiagnostics.text(this,"error-startup",Map.of()));return null;});
         scheduling().globalTimer(()->{if(ready&&!closing)submit(()->{linking.cleanup();return null;});},200,200);
@@ -89,11 +95,11 @@ public final class DyDiscord extends JavaPlugin implements Listener {
     @Override public void onDisable(){
         if(cheatCheck!=null)cheatCheck.close();if(adminWarnings!=null)adminWarnings.close();if(alerts!=null)alerts.close();if(discordGroups!=null)discordGroups.close();if(giveaways!=null)giveaways.close();if(linkRewards!=null)linkRewards.close();
         if(boosts!=null)boosts.close();
-        closing=true;ready=false;if(roleCommands!=null)roleCommands.close();if(roles!=null)roles.close();if(chat!=null)chat.close();if(statusCard!=null&&configuration.active()!=null)statusCard.offline();if(bot!=null&&configuration.active()!=null)bot.serverShutdownNotice(dev.dydiscord.chat.ShutdownNotice.stopping(getServer()));if(placeholders!=null){placeholders.unregister();placeholders=null;}if(metrics!=null)metrics.shutdown();if(linking!=null)linking.invalidate();if(console!=null)console.close();
+        closing=true;ready=false;if(roleCommands!=null)roleCommands.close();if(roles!=null)roles.close();if(chat!=null)chat.close();if(statusCard!=null&&configuration.active()!=null)statusCard.offline();if(activity!=null&&configuration.active()!=null)activity.offline();if(bot!=null&&configuration.active()!=null)bot.serverShutdownNotice(dev.dydiscord.chat.ShutdownNotice.stopping(getServer()));if(placeholders!=null){placeholders.unregister();placeholders=null;}if(metrics!=null)metrics.shutdown();if(linking!=null)linking.invalidate();if(console!=null)console.close();
         if(updates!=null)updates.close();if(bot!=null)bot.stop();io.shutdown();try{if(!io.awaitTermination(5,TimeUnit.SECONDS))io.shutdownNow();}catch(InterruptedException e){Thread.currentThread().interrupt();io.shutdownNow();}
         if(rewardStore!=null)try{rewardStore.close();}catch(Exception e){error(e);}if(boostStore!=null)try{boostStore.close();}catch(Exception e){error(e);}if(featureStore!=null)try{featureStore.close();}catch(Exception e){error(e);}if(store!=null)try{store.close();}catch(Exception e){error(e);}getLogger().info("DyDiscord disabled!");
     }
-    @EventHandler public void join(PlayerJoinEvent event){Player p=event.getPlayer();sessions.put(p.getUniqueId(),++sessionCounter);UUID uuid=p.getUniqueId();String name=p.getName();if(updates!=null)updates.notify(p);if(roles!=null)roles.enqueue(uuid);if(discordGroups!=null)discordGroups.enqueue(uuid);if(ready)submit(()->{store.updateName(uuid,name);store.byUuid(uuid).ifPresent(link->{if(sessions.containsKey(uuid))onlineLinks.put(uuid,link);});return null;}).exceptionally(e->{error(e);return null;});}
+    @EventHandler public void join(PlayerJoinEvent event){Player p=event.getPlayer();sessions.put(p.getUniqueId(),sessionCounter.incrementAndGet());UUID uuid=p.getUniqueId();String name=p.getName();if(updates!=null)updates.notify(p);if(roles!=null)roles.enqueue(uuid);if(discordGroups!=null)discordGroups.enqueue(uuid);if(ready)submit(()->{Optional<Store.Link> link=store.byUuid(uuid);if(link.isPresent()&&!link.get().name().equals(name)){store.updateName(uuid,name);link=store.byUuid(uuid);}link.ifPresent(found->{if(sessions.containsKey(uuid))onlineLinks.put(uuid,found);});return null;}).exceptionally(e->{error(e);return null;});}
     @EventHandler public void providerEnabled(PluginEnableEvent event){if(ready){if(pluginLogs!=null)pluginLogs.hook(event.getPlugin());if(event.getPlugin().getName().equals("PlaceholderAPI"))placeholders();}if(event.getPlugin().getName().equalsIgnoreCase("LuckPerms")){if(roles!=null)roles.provider(new dev.dydiscord.roles.LuckPermsGroups(this));if(discordGroups!=null)discordGroups.writer(new dev.dydiscord.roles.LuckPermsWriter(this));}}
     @EventHandler public void providerDisabled(PluginDisableEvent event){if(discordGroups!=null&&event.getPlugin().getName().equalsIgnoreCase("LuckPerms"))discordGroups.writer(null);if(pluginLogs!=null)pluginLogs.unhook(event.getPlugin());if(event.getPlugin().getName().equals("PlaceholderAPI"))placeholders=null;if(roles!=null&&event.getPlugin().getName().equalsIgnoreCase("LuckPerms"))roles.provider(new dev.dydiscord.roles.GroupProvider(){public boolean available(){return false;}public Result groups(UUID uuid,Map<String,String> context){return Result.unknown("provider-unavailable");}});}
     @EventHandler public void leave(PlayerQuitEvent event){UUID uuid=event.getPlayer().getUniqueId();sessions.remove(uuid);if(onlineLinks!=null)onlineLinks.remove(uuid);if(updates!=null)updates.leave(uuid);if(linking!=null)submit(()->{linking.leave(uuid);return null;});}
@@ -131,7 +137,7 @@ public final class DyDiscord extends JavaPlugin implements Listener {
         }catch(RuntimeException failure){getLogger().warning("bStats could not start: "+failure.getMessage());}
     }
     /** Settings that apply without a restart outside the bot connection. */
-    private void applyIntegrations(){if(discordGroups!=null)discordGroups.refresh();onMain(()->{if(statusCard!=null)statusCard.refresh();if(alerts!=null)alerts.refresh();placeholders();});}
+    private void applyIntegrations(){if(discordGroups!=null)discordGroups.refresh();onMain(()->{if(statusCard!=null)statusCard.refresh();if(alerts!=null)alerts.refresh();if(activity!=null)activity.refresh();placeholders();});}
     /** Console notes for Discord -> Minecraft group rules that are skipped; each is logged once until the next reload. */
     private void groupWarning(String key){
         String group=key.substring(key.indexOf(':')+1);
@@ -175,7 +181,7 @@ public final class DyDiscord extends JavaPlugin implements Listener {
             p.spigot().sendMessage(component);
         }else sender.sendMessage(ChatColor.stripColor(text));
     }
-    public void helpHeader(CommandSender sender){sender.sendMessage("§7§m----------§r "+dev.dydiscord.util.Colors.color(settings().prefix())+" §e"+messages().get(false,language(sender),"help")+" §7§m----------");}
+    public void helpHeader(CommandSender sender){sender.sendMessage("§8§m          §r "+dev.dydiscord.util.Colors.color(settings().prefix())+" §8• §f"+messages().get(false,language(sender),"help")+" §8§m          ");}
     public void warn(String key){if(adminWarnings!=null)adminWarnings.warn(key);}
     public String error(Throwable failure){
         Throwable e=failure;for(int depth=0;depth<16&&(e instanceof CompletionException||e instanceof ExecutionException)&&e.getCause()!=null;depth++)e=e.getCause();

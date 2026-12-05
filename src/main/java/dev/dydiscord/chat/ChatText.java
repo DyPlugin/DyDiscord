@@ -17,8 +17,22 @@ public final class ChatText {
     public record Attachment(String kind,String name,String url) {}
     public static final int MAX_ATTACHMENTS=5;
     private static final Set<String> MEDIA_HOSTS=Set.of("cdn.discordapp.com","media.discordapp.net");
+    private static final Pattern MENTION=Pattern.compile("(?<![A-Za-z0-9_])@([A-Za-z0-9_]{3,16})(?![A-Za-z0-9_])");
+    /** True when the text has nothing for the cleanup passes to change: no color codes, controls, format characters or extra spaces. */
+    static boolean clean(String text){
+        int length=text.length();if(length==0)return true;if(text.charAt(0)==' '||text.charAt(length-1)==' ')return false;
+        char previous=0;
+        for(int i=0;i<length;i++){char c=text.charAt(i);
+            if(c<' '||c=='&'||c=='§'||c>=0x7f&&c<0xa0)return false;
+            if(c==' '){if(previous==' ')return false;}else if(c>0x7f&&(Character.isWhitespace(c)||Character.isSpaceChar(c)||Character.getType(c)==Character.FORMAT))return false;
+            previous=c;}
+        return true;
+    }
     public static String plain(String text,int limit){
-        if(text==null)return "";String value=SPACE.matcher(CONTROL.matcher(CODE.matcher(HEX.matcher(HEX_X.matcher(text).replaceAll("")).replaceAll("")).replaceAll("")).replaceAll(" ").replace('§',' ')).replaceAll(" ").trim();
+        if(text==null)return "";
+        // Most chat lines are already plain; skip the six cleanup passes for them.
+        if(clean(text)){if(limit<=0)return "";if(text.length()<=limit)return text;}
+        String value=SPACE.matcher(CONTROL.matcher(CODE.matcher(HEX.matcher(HEX_X.matcher(text).replaceAll("")).replaceAll("")).replaceAll("")).replaceAll(" ").replace('§',' ')).replaceAll(" ").trim();
         if(limit<=0)return "";
         if(value.codePointCount(0,value.length())>limit){String cut=value.substring(0,value.offsetByCodePoints(0,limit-1));int space=cut.lastIndexOf(' ');if(space>=Math.max(1,cut.length()/3))cut=cut.substring(0,space);value=cut.stripTrailing()+"…";}return value;
     }
@@ -36,6 +50,23 @@ public final class ChatText {
     }
     public static String webhookBody(String message){return markdown(plain(message,800));}
     public static String avatar(String template,UUID id,String name){return template.replace("{uuid}",id.toString()).replace("{name}",java.net.URLEncoder.encode(plain(name,64),java.nio.charset.StandardCharsets.UTF_8).replace("+","%20"));}
+    /** Whole-word, case-insensitive match against the lower-case blocked words. */
+    public static boolean blocked(String text,List<String> words){
+        if(words.isEmpty()||text==null||text.isEmpty())return false;String lower=text.toLowerCase(Locale.ROOT);
+        for(String word:words)for(int at=lower.indexOf(word);at>=0;at=lower.indexOf(word,at+1)){
+            int end=at+word.length();boolean start=at==0||!Character.isLetterOrDigit(lower.charAt(at-1)),finish=end>=lower.length()||!Character.isLetterOrDigit(lower.charAt(end));
+            if(start&&finish)return true;
+        }
+        return false;
+    }
+    /** The distinct @Name tokens of a chat line, in order, as typed. */
+    public static List<String> mentionNames(String text){Set<String> names=new LinkedHashSet<>();Matcher m=MENTION.matcher(text);while(m.find())names.add(m.group(1));return List.copyOf(names);}
+    /** Turns the escaped @Name of each mentioned player in a Discord text into a real mention. */
+    public static String mention(String discordText,Map<String,String> ids){
+        String out=discordText;
+        for(var entry:ids.entrySet())out=Pattern.compile("@\u200b"+Pattern.quote(entry.getKey().replace("_","\\_"))+"(?![A-Za-z0-9_\\\\])").matcher(out).replaceAll(Matcher.quoteReplacement("<@"+entry.getValue()+">"));
+        return out;
+    }
     public static String substitute(String template,Map<String,String> values){Matcher m=SLOT.matcher(template);StringBuffer out=new StringBuffer();while(m.find())m.appendReplacement(out,Matcher.quoteReplacement(values.getOrDefault(m.group(1),"")));m.appendTail(out);return out.toString();}
     public static String reply(String author,String message){String name=identity(author);return name.isEmpty()?body(message):plain("↪ "+name+" — "+body(message),800);}
     private static String body(String value){return plain(MarkdownSanitizer.sanitize(plain(value,800)),800);}

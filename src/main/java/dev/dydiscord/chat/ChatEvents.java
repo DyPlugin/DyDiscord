@@ -41,17 +41,23 @@ public final class ChatEvents implements Listener {
         return plugin.messages().render(false,language,"chat-compatibility-blocked",Map.of("plugins",shown));
     }
     public String adapter(){return paper?"Paper AsyncChatEvent":"Bukkit AsyncPlayerChatEvent";}
-    @EventHandler(priority=EventPriority.MONITOR,ignoreCancelled=true) public void legacy(AsyncPlayerChatEvent event){if(paper||!first(event)||!plugin.ready()||!plugin.settings().chat().toDiscord())return;ChatBridge.Context context=plugin.chat().capture();plugin.onMain(()->{
-        if(!plugin.chat().current(context))return;Player player=event.getPlayer();Set<UUID> recipients=new HashSet<>();event.getRecipients().forEach(p->recipients.add(p.getUniqueId()));if(compatible()&&ChatBridge.publicChat(event.isCancelled(),!plugin.chat().visible(player),ChatBridge.muted(player),recipients,publicPlayers()))plugin.chat().minecraft(player,event.getMessage(),context);
-    });}
-    private void paper(Event event){if(adapterFailed||!first(event)||!plugin.ready()||!plugin.settings().chat().toDiscord())return;ChatBridge.Context context=plugin.chat().capture();plugin.onMain(()->{try{
-        if(!plugin.chat().current(context))return;
-        Player player=(Player)Ranks.call(event,"getPlayer");Set<?> viewers=(Set<?>)Ranks.call(event,"viewers");Set<UUID> recipients=new HashSet<>();for(Object viewer:viewers)if(viewer instanceof Player p)recipients.add(p.getUniqueId());
-        boolean cancelled=event instanceof Cancellable c&&c.isCancelled();if(!compatible()||!ChatBridge.publicChat(cancelled,!plugin.chat().visible(player),ChatBridge.muted(player),recipients,publicPlayers()))return;
-        Object component=Ranks.call(event,"message");Object plain=plainSerializer;if(plain==null)plainSerializer=plain=Class.forName("net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer").getMethod("plainText").invoke(null);plugin.chat().minecraft(player,(String)Ranks.call(plain,"serialize",component),context);
-    }catch(java.lang.reflect.InvocationTargetException failure){if(failure.getCause() instanceof LinkageError)adapterFailed=true;if(!warned){warned=true;plugin.warn("setup-chat-adapter");}}
-    catch(ReflectiveOperationException|LinkageError failure){adapterFailed=true;if(!warned){warned=true;plugin.warn("setup-chat-adapter");}}
-    catch(RuntimeException failure){if(!warned){warned=true;plugin.warn("setup-chat-adapter");}}});}
+    /**
+     * Player, text and recipients are copied on the chat thread that owns the event, at MONITOR where they are final;
+     * the main thread then only checks visibility. The event object is not read again from another thread.
+     */
+    @EventHandler(priority=EventPriority.MONITOR,ignoreCancelled=true) public void legacy(AsyncPlayerChatEvent event){if(paper||!first(event)||!plugin.ready()||!plugin.settings().chat().toDiscord())return;ChatBridge.Context context=plugin.chat().capture();
+        Player player=event.getPlayer();String message=event.getMessage();boolean cancelled=event.isCancelled();Set<UUID> recipients=new HashSet<>();for(Player p:event.getRecipients())recipients.add(p.getUniqueId());
+        plugin.onMain(()->{if(plugin.chat().current(context)&&compatible()&&ChatBridge.publicChat(cancelled,!plugin.chat().visible(player),ChatBridge.muted(player),recipients,publicPlayers()))plugin.chat().minecraft(player,message,context);});}
+    private void paper(Event event){if(adapterFailed||!first(event)||!plugin.ready()||!plugin.settings().chat().toDiscord())return;ChatBridge.Context context=plugin.chat().capture();
+        Player player;String message;Set<UUID> recipients=new HashSet<>();boolean cancelled=event instanceof Cancellable c&&c.isCancelled();
+        try{
+            player=(Player)Ranks.call(event,"getPlayer");Set<?> viewers=(Set<?>)Ranks.call(event,"viewers");for(Object viewer:viewers)if(viewer instanceof Player p)recipients.add(p.getUniqueId());
+            Object component=Ranks.call(event,"message");Object plain=plainSerializer;if(plain==null)plainSerializer=plain=Class.forName("net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer").getMethod("plainText").invoke(null);message=(String)Ranks.call(plain,"serialize",component);
+        }catch(java.lang.reflect.InvocationTargetException failure){if(failure.getCause() instanceof LinkageError)adapterFailed=true;adapterWarning();return;}
+        catch(ReflectiveOperationException|LinkageError failure){adapterFailed=true;adapterWarning();return;}
+        catch(RuntimeException failure){adapterWarning();return;}
+        plugin.onMain(()->{if(plugin.chat().current(context)&&compatible()&&ChatBridge.publicChat(cancelled,!plugin.chat().visible(player),ChatBridge.muted(player),recipients,publicPlayers()))plugin.chat().minecraft(player,message,context);});}
+    private synchronized void adapterWarning(){if(!warned){warned=true;plugin.warn("setup-chat-adapter");}}
     private Set<UUID> publicPlayers(){Set<UUID> players=new HashSet<>();for(Player player:plugin.getServer().getOnlinePlayers())if(!ChatBridge.hidden(player))players.add(player.getUniqueId());return players;}
     private void later(Event event,java.util.function.Consumer<ChatBridge.Context> action){if(!plugin.ready()||!first(event))return;ChatBridge.Context context=plugin.chat().capture();plugin.onMain(()->{if(plugin.chat().current(context))action.accept(context);});}
     @EventHandler(priority=EventPriority.MONITOR) public void join(PlayerJoinEvent event){if(plugin.ready())plugin.chat().load(event.getPlayer().getUniqueId());if(plugin.ready()&&plugin.chat().visible(event.getPlayer())&&event.getJoinMessage()!=null&&!event.getJoinMessage().isBlank())later(event,context->{if(event.getJoinMessage()!=null&&!event.getJoinMessage().isBlank())plugin.chat().event(context.settings().chat().firstJoin()&&!event.getPlayer().hasPlayedBefore()?"first-join":"join",event.getPlayer(),"",context);});}

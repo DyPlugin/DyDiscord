@@ -288,3 +288,16 @@ alert-memory: "⚠️ Memory use is high: **{percent}%** ({used} MB of {max} MB)
 # Text shown for alert memory.
 alert-players: "🎉 **{count}** players are online, reaching the {milestone} player milestone!"
 # Text shown for alert players.
+
+staffchat-to-discord: "**{player}** » {message}"
+# Staff chat line posted in the staff channel; keep {player} and {message}.
+presence-players: "{online}/{max} players online"
+# Bot activity text; keep {online} and {max}. Reload applies.
+channel-topic: "🟢 {online}/{max} players online · TPS {tps} · Minecraft {version}"
+# Live channel topic; keep {online}, {max}, {tps} and {version}.
+channel-topic-offline: "🔴 The server is offline."
+# Channel topic after a normal shutdown.
+status-card-uptime: "Uptime"
+# Status card uptime label.
+whois-title: "Player lookup"
+# Heading of the private /whois reply.

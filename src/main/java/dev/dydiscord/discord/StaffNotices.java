@@ -37,7 +37,7 @@ public final class StaffNotices {
         if(channelId.isEmpty()||!bot.usable())return;
         try{TextChannel channel=bot.channel(channelId);
             if(!channel.getGuild().getSelfMember().hasPermission(channel,Permission.VIEW_CHANNEL,Permission.MESSAGE_SEND,Permission.MESSAGE_EMBED_LINKS))return;
-            channel.sendMessage(PanelView.create(Cards.text(text,color))).setAllowedMentions(List.of()).queue(v->{},plugin::error);
+            channel.sendMessage(PanelView.create(Cards.log(text,color,"",plugin.clock().instant()))).setAllowedMentions(List.of()).queue(v->{},plugin::error);
         }catch(Exception failure){plugin.error(failure);}
     }
     public String checkLogChannel(){ModerationSettings settings=plugin.settings().moderation();return settings.checkLogChannel().isEmpty()?plugin.settings().integrations().logChannel():settings.checkLogChannel();}
@@ -47,7 +47,7 @@ public final class StaffNotices {
         try{TextChannel channel=bot.channel(settings.reportChannel());
             if(!channel.getGuild().getSelfMember().hasPermission(channel,Permission.VIEW_CHANNEL,Permission.MESSAGE_SEND))return false;
             String role=settings.reportRole();String body=(role.isEmpty()?"":"<@&"+role+">\n")+text;
-            var message=new MessageCreateBuilder().setComponents(Cards.text(body,0xFF5555)).useComponentsV2().setAllowedMentions(List.of());
+            var message=new MessageCreateBuilder().setComponents(Cards.log(body,0xFF5555,"",plugin.clock().instant())).useComponentsV2().setAllowedMentions(List.of());
             if(!role.isEmpty())message.mentionRoles(role);
             bot.await(channel.sendMessage(message.build()));return true;
         }catch(Exception failure){plugin.error(failure);return false;}

@@ -195,8 +195,8 @@ public final class Bot {
     public void sendChat(dev.dydiscord.chat.ChatBridge.Outgoing message,java.util.function.BooleanSupplier current)throws Exception{
         TextChannel target=channel(plugin.settings().chat().channel());Member self=target.getGuild().getSelfMember();if(!self.hasPermission(target,Permission.VIEW_CHANNEL,Permission.MESSAGE_SEND)||message.color()!=null&&!self.hasPermission(target,Permission.MESSAGE_EMBED_LINKS))throw new IllegalStateException("Chat channel unavailable");
         if(message.username()!=null&&sendWebhook(target,self,message,current))return;
-        var action=message.color()==null?target.sendMessage(message.text()):target.sendMessageEmbeds(new EmbedBuilder().setDescription(message.text()).setColor(message.color()).build());
-        action.setAllowedMentions(List.of()).mentionRepliedUser(false).setCheck(current::getAsBoolean).timeout(2,TimeUnit.SECONDS).submit().get(3,TimeUnit.SECONDS);
+        var action=message.color()==null?target.sendMessage(message.text()):target.sendMessageEmbeds(event(message));
+        action.setAllowedMentions(List.of()).mentionUsers(message.mentions()).mentionRepliedUser(false).setCheck(current::getAsBoolean).timeout(2,TimeUnit.SECONDS).submit().get(3,TimeUnit.SECONDS);
     }
     private static final String WEBHOOK_NAME="DyDiscord";
     private volatile Webhook chatWebhook;private volatile boolean webhookWarned;
@@ -214,7 +214,7 @@ public final class Bot {
                 if(hook==null)hook=target.createWebhook(WEBHOOK_NAME).timeout(2,TimeUnit.SECONDS).submit().get(3,TimeUnit.SECONDS);
                 chatWebhook=hook;
             }
-            hook.sendMessage(message.body()).setUsername(message.username()).setAvatarUrl(message.avatar()).setAllowedMentions(List.of()).mentionRepliedUser(false)
+            hook.sendMessage(message.body()).setUsername(message.username()).setAvatarUrl(message.avatar()).setAllowedMentions(List.of()).mentionUsers(message.mentions()).mentionRepliedUser(false)
                     .setCheck(current::getAsBoolean).timeout(2,TimeUnit.SECONDS).submit().get(3,TimeUnit.SECONDS);
             webhookWarned=false;return true;
         }catch(Exception failure){
@@ -222,6 +222,18 @@ public final class Bot {
             if(!webhookWarned){webhookWarned=true;plugin.getLogger().warning("The chat webhook could not be used ("+failure.getClass().getSimpleName()+"); chat is sent as the bot instead.");}
             return false;
         }
+    }
+    /** Join, quit, death and advancement cards: the line, with the player's head beside it when one is known. */
+    static MessageEmbed event(dev.dydiscord.chat.ChatBridge.Outgoing message){
+        EmbedBuilder card=new EmbedBuilder().setDescription(message.text()).setColor(message.color());
+        if(message.author()!=null&&message.avatar()!=null)card.setAuthor(message.author(),null,message.avatar());
+        return card.build();
+    }
+    /** Posts one staff chat line; never mentions anyone. I/O worker. */
+    public void staffChat(String channelId,String body)throws Exception{
+        TextChannel target=channel(channelId);
+        if(!target.getGuild().getSelfMember().hasPermission(target,Permission.VIEW_CHANNEL,Permission.MESSAGE_SEND))throw new IllegalStateException("Staff chat channel unavailable");
+        await(target.sendMessage(body).setAllowedMentions(List.of()).mentionRepliedUser(false));
     }
     public void serverShutdownNotice(boolean stopping){
         Settings settings=plugin.settings();if(!stopping||settings.consoleChannel().isEmpty()||!usable())return;
@@ -284,7 +296,7 @@ public final class Bot {
         Settings policy=plugin.settings();
         if(!policy.features().whois().enabled()||!Whois.allowed(event.getMember(),policy.features().whois())){event.reply(PanelView.create(Cards.text(text("no-permission",Map.of())))).setEphemeral(true).setAllowedMentions(List.of()).queue(v->{},plugin::error);return;}
         var option=event.getOptions().isEmpty()?null:event.getOptions().get(0);String query=option==null?"":option.getAsString();String lang=activeLanguage();
-        event.deferReply(true).queue(h->plugin.submit(()->{if(!alive(g))return null;String body=Whois.lookup(plugin,query,lang);h.editOriginal(PanelView.update(Cards.text(body))).setAllowedMentions(List.of()).timeout(10,TimeUnit.SECONDS).queue(v->{},plugin::error);return null;})
+        event.deferReply(true).queue(h->plugin.submit(()->{if(!alive(g))return null;String body=Whois.lookup(plugin,query,lang);h.editOriginal(PanelView.update(Whois.card(body,plugin.messages().get(true,lang,"whois-online"),plugin.messages().get(true,lang,"whois-title")))).setAllowedMentions(List.of()).timeout(10,TimeUnit.SECONDS).queue(v->{},plugin::error);return null;})
             .exceptionally(e->{reply(h,"failed",Map.of("event",plugin.error(failureCause(e))));return null;}),plugin::error);
     }
     /** Role IDs of a guild member from a fresh lookup, for Discord to Minecraft groups; null when the user is not in the guild. */
@@ -374,6 +386,7 @@ public final class Bot {
             if(!alive(g)||!usable()||!content||!event.isFromGuild()||!event.getGuild().getId().equals(applied.guild())||event.getAuthor().isBot()||event.isWebhookMessage())return;
             Settings s=plugin.settings();
             if(event.isFromThread()&&s.features().tickets().enabled()&&plugin.tickets()!=null&&tickets.ticketThread(event.getChannel().asThreadChannel(),s)){plugin.tickets().reply(event.getChannel().getId(),event.getMember()==null?event.getAuthor().getName():event.getMember().getEffectiveName(),event.getMessage().getContentDisplay());return;}if(event.getChannel().getId().equals(s.consoleChannel())){plugin.console().receive(event,g);return;}
+            if(s.bridge().staffChat().enabled()&&event.getChannel().getId().equals(s.bridge().staffChat().channel())){if(plugin.staffChat()!=null&&event.getMember()!=null&&event.getMessage().getType()==MessageType.DEFAULT)plugin.staffChat().receive(event.getAuthor().getId(),event.getMember().getEffectiveName(),event.getMessage().getContentDisplay());return;}
             if(event.getChannel().getId().equals(s.chat().channel())&&plugin.chat()!=null)plugin.chat().receive(event,g);
             if(!s.prefixEnabled())return;String input=event.getMessage().getContentRaw();if(!input.startsWith(s.botPrefix())||input.length()>128)return;
             String word=input.substring(s.botPrefix().length());if(word.contains(" "))return;String action=Words.canonical(word);

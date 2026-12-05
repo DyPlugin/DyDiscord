@@ -1,31 +1,39 @@
-# DyDiscord 1.4.0
+# DyDiscord 1.5.0
 
-This release adds support tickets, staff lookups, health alerts, Discord-to-Minecraft groups and image links in chat, and makes the plugin lighter on busy servers. Account links, settings and custom translations are kept, and every new option starts off.
+This release adds a staff chat bridge, Discord pings from Minecraft chat, a live player count in the bot status and channel topic, blocked words and blocked console commands. It also gives every Discord card a cleaner look and makes the plugin lighter on busy servers. Account links, settings and custom translations are kept, and every new option starts off.
 
 ## Added
 
-- **Support tickets.** `/ticket <message>` opens a thread in the `tickets.channel-id` channel, and further messages from the player go to the same thread. Staff simply reply in the thread: the player sees the reply in game, or when they next join. `/ticket close` closes the ticket and archives the thread.
-  - Turn it on with `tickets.enabled`. Threads are private when the bot can create them (`tickets.private-threads`); `tickets.ping-role-id` mentions a staff role and `tickets.cooldown-seconds` limits new tickets.
-  - Needs the Message Content intent to read replies. Permissions: `dydiscord.ticket` (players) and `dydiscord.ticket.notify` (see new tickets in game, no cooldown).
-- **/whois for staff.** With `whois.enabled`, the Discord command `/whois <player>` privately shows a player's linked Discord account, when they linked and when they were last seen. It accepts a Minecraft name, a Discord mention or a Discord ID. Only members with Manage Server (or the roles in `whois.allowed-role-ids`) can use it.
-- **Health alerts.** With `alerts.channel-id` set, DyDiscord posts when TPS stays below `alerts.low-tps`, when memory use stays above `alerts.memory-percent`, and when the online player count reaches one of `alerts.player-milestones`. Each kind waits `alerts.cooldown-minutes` before it is posted again; `alerts.ping-role-id` mentions a role.
-- **Discord roles to LuckPerms groups.** `discord-groups.rules` gives linked players a LuckPerms group while they hold a Discord role. Joins, links and unlinks are checked at once, online players every `discord-groups.recheck-seconds`.
-  - Only groups DyDiscord added are ever removed; groups given by hand stay.
-  - Staff-like groups (admin, mod, owner and similar) and groups with the `*` permission are never granted unless listed in `discord-groups.staff-groups`. Roles already managed by Minecraft-to-Discord role sync cannot be used.
-- **Images in Minecraft chat.** With `chat.attachments`, Discord images, videos, files and stickers show in Minecraft as clickable `[image]`, `[video]`, `[file]` and `[sticker]` labels. Only Discord's own media links are opened; a message with just an image is relayed too.
+- **Staff chat.** `/staffchat <message>` (alias `/sc`) sends a message to every online player with `dydiscord.staffchat` and to the `staff-chat.channel-id` Discord channel. Messages written in that channel show in game for staff only.
+  - Turn it on with `staff-chat.enabled`. The channel must be private and different from the console, panel, chat and ticket channels. Staff chat is never written to the server console.
+  - Needs the Message Content intent. `dydiscord.staffchat` is given to operators through `dydiscord.admin`.
+- **Discord pings from Minecraft.** With `chat.mentions`, writing `@Name` in Minecraft chat pings that player's linked Discord account. Only online, visible, linked players can be pinged, at most 3 per message, and `@everyone`, `@here` and roles are still never pinged.
+- **Player count in the bot status.** With `presence.enabled`, the bot shows "12/50 players online" as its Discord status. `presence.type` picks `watching`, `playing`, `listening` or `competing`.
+- **Live channel topic.** With `channel-topic.enabled`, a channel topic shows the online players, TPS and Minecraft version, and an offline line when the server stops. It uses `channel-topic.channel-id`, or the chat channel when empty, and changes at most every `channel-topic.interval-minutes` (10 or more, because Discord limits topic edits). The bot needs Manage Channel there.
+- **Blocked words.** `chat.blocked-words` lists words that stop a message from being relayed, in both directions. Matching is whole-word and ignores case.
+- **Blocked console commands.** `console.commands.blocked-commands` lists commands that can never be run from the Discord console channel, even by allowed staff, for example `op` or `stop`. Plugin prefixes such as `minecraft:op` are blocked too, and every blocked attempt is written to the audit log.
 - All new texts in English, Turkish, German, Spanish and Russian.
 
 ## Changed
 
-- **Lighter Discord connection.** Guild message events are no longer requested when no enabled feature reads messages, so a busy Discord server no longer sends every message to the bot.
-- **Faster chat relay.** Text cleanup and Discord formatting patterns are compiled once instead of for every message, rank lookups reuse their reflection, and the chat-plugin safety check is only rebuilt when another plugin registers or removes a chat listener.
-- **Faster message rendering.** Every rendered message reused to compile its placeholder pattern; it is now compiled once.
-- **Faster startup and reload.** The bundled configuration and message files are read from the JAR once instead of on every load, reload and setting change.
-- **Quieter background work.** Role reconciliation checks every 30 seconds instead of every second while role sync is off and nothing is left to clean up. The status card no longer reads its message location from the database on every update, and TPS and plugin-log lookups reuse their reflection.
-- Duplicate-message tracking for Discord chat no longer scans its whole list on every message.
+- **Cleaner Discord cards.** Ticket threads open with a titled card, and ticket, staff, alert and plugin log lines show a small footer with their source and the local time. `/whois` has a heading and turns green while the player is online.
+- **Status card.** Shows the server uptime and a green, yellow or red mark next to the TPS. An unchanged card is no longer edited every update; it is refreshed at most every 10 minutes.
+- **Join and leave cards** show the player's head and name when webhook chat is on.
+- **In-game help** has a new layout with a clear header and separators.
+- **Lighter console relay.** The console channel's permissions are checked once a minute instead of on every output flush, which saves several Discord requests per second on busy servers.
+- **Faster log cleanup.** Console lines are cleaned with patterns compiled once instead of about ten new patterns per line, and line sizes are counted without copying the text.
+- **Faster chat relay.** Text that needs no cleanup skips the cleanup patterns, vanish and mute checks no longer copy metadata lists, and each chat line compares settings by reference first.
+- **Less database work on join.** A joining player is looked up once, and the stored name is only written when it changed.
+
+## Fixed
+
+- An archived ticket thread looked closed to DyDiscord, so the player's next message opened a second ticket. The thread is now found and reopened; locked threads still count as closed.
+- On Folia, two regions could start a bot session at the same moment and get the same session number. Session numbers are now safe across threads.
+- Chat events were read again from the main thread after the chat plugin had finished with them. The message, recipients and cancelled state are now copied on the event's own thread.
+- A joining player's name update failed while the database was read-only, even when the name had not changed.
 
 ## Upgrading
 
-Stop the server, back up the JAR and the `plugins/DyDiscord` folder, then replace the JAR with **one** 1.4.0 package (`DyDiscord-1.4.0.jar` or `DyDiscord-1.4.0-standalone.jar`). New settings and messages are added; links, settings and translations are kept. Turning tickets or `/whois` on or off needs a bot restart (`/dyda bot restart`).
+Stop the server, back up the JAR and the `plugins/DyDiscord` folder, then replace the JAR with **one** 1.5.0 package (`DyDiscord-1.5.0.jar` or `DyDiscord-1.5.0-standalone.jar`). New settings and messages are added; links, settings and translations are kept. Turning staff chat on or off needs a bot restart (`/dyda bot restart`).
 
-Full changelog: https://dynastyplugins.com/dydiscord/versions/1.4.0
+Full changelog: https://dynastyplugins.com/dydiscord/versions/1.5.0

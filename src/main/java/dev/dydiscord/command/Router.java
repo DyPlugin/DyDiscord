@@ -34,11 +34,11 @@ public final class Router implements CommandExecutor,TabCompleter,Listener {
         int pages=admin?Math.max(1,(visible.size()+7)/8):1;if(page>pages){plugin.message(sender,"help-page-invalid",Map.of());return;}
         plugin.helpHeader(sender);
         for(Definition d:admin?visible.subList((page-1)*8,Math.min(page*8,visible.size())):visible){
-            String root="/dydiscord"+(d.path().isEmpty()?"":" ");String playerOnly=d.player()&&!(sender instanceof Player)?" ("+plugin.messages().get(false,lang,"help-player-only")+")":"";sender.sendMessage("§6"+root+Words.displayPath(d.usage(),lang)+" §7- "+plugin.messages().get(false,lang,"help-"+d.key())+playerOnly);
+            String root="/dydiscord"+(d.path().isEmpty()?"":" ");String playerOnly=d.player()&&!(sender instanceof Player)?" ("+plugin.messages().get(false,lang,"help-player-only")+")":"";sender.sendMessage("§9"+root+Words.displayPath(d.usage(),lang)+" §8» §7"+plugin.messages().get(false,lang,"help-"+d.key())+playerOnly);
         }
         if(admin)sender.sendMessage(plugin.messages().render(false,lang,"help-page",Map.of("page",Integer.toString(page),"pages",Integer.toString(pages),"command","/dydiscord admin "+Words.display("help",lang))));
-        if(!admin&&(sender.hasPermission("dydiscord.unlink")||sender.hasPermission("dydiscord.admin.unlink"))){for(String word:List.of("confirm","cancel"))sender.sendMessage("§6/dydiscord "+Words.display(word,lang)+(word.equals("confirm")?(lang.equals("tr")?" <kod>":" <token>"):"")+" §7- "+plugin.messages().get(false,lang,"help-"+word));}
-        if(!admin&&Definition.adminVisible(sender::hasPermission))sender.sendMessage("§6/dydiscord "+Words.display("admin",lang)+" "+Words.display("help",lang)+" §7- "+plugin.messages().get(false,lang,"help-admin"));
+        if(!admin&&(sender.hasPermission("dydiscord.unlink")||sender.hasPermission("dydiscord.admin.unlink"))){for(String word:List.of("confirm","cancel"))sender.sendMessage("§9/dydiscord "+Words.display(word,lang)+(word.equals("confirm")?(lang.equals("tr")?" <kod>":" <token>"):"")+" §8» §7"+plugin.messages().get(false,lang,"help-"+word));}
+        if(!admin&&Definition.adminVisible(sender::hasPermission))sender.sendMessage("§9/dydiscord "+Words.display("admin",lang)+" "+Words.display("help",lang)+" §8» §7"+plugin.messages().get(false,lang,"help-admin"));
     }
     @Override public List<String> onTabComplete(CommandSender sender,Command command,String alias,String[] raw){
         String[] args=adminShortcut?prepend(raw,"admin"):raw;

@@ -76,9 +76,9 @@ class Release110Test {
         var messages=TestSupport.config(folder).active().messages();var server=new ServerInfo.Snapshot("Survival","1.21.4",3,50);
         var online=StatusCard.card(messages,"en",new StatusCard.Snapshot(server,19.96),true,Instant.EPOCH);
         assertEquals("Survival",online.getTitle());assertEquals(0x55AA55,online.getColorRaw());
-        assertEquals(List.of("Status","Players","Minecraft version","TPS"),online.getFields().stream().map(f->f.getName()).toList());
-        assertEquals("3/50",online.getFields().get(1).getValue());assertEquals("20.0",online.getFields().get(3).getValue());
-        var spigot=StatusCard.card(messages,"de",new StatusCard.Snapshot(server,-1),true,Instant.EPOCH);assertEquals(3,spigot.getFields().size(),"no TPS field without a TPS source");assertEquals("Spieler",spigot.getFields().get(1).getName());
+        assertEquals(List.of("Status","Players","Minecraft version","TPS","Uptime"),online.getFields().stream().map(f->f.getName()).toList());
+        assertEquals("3/50",online.getFields().get(1).getValue());assertEquals("🟢 20.0",online.getFields().get(3).getValue());assertTrue(online.getFields().get(4).getValue().matches("<t:[0-9]+:R>"));
+        var spigot=StatusCard.card(messages,"de",new StatusCard.Snapshot(server,-1),true,Instant.EPOCH);assertEquals(4,spigot.getFields().size(),"no TPS field without a TPS source");assertEquals("Spieler",spigot.getFields().get(1).getName());
         var offline=StatusCard.card(messages,"en",new StatusCard.Snapshot(server,20),false,Instant.EPOCH);assertEquals(1,offline.getFields().size());assertTrue(offline.getFields().get(0).getValue().contains("Offline"));assertEquals(0xFF5555,offline.getColorRaw());
     }
 

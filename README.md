@@ -6,54 +6,32 @@
 
 DyDiscord is a Minecraft–Discord integration plugin for survival, SMP and community servers. Connect player accounts, bring conversations together and follow your server through your own Discord bot.
 
-DyDiscord combines private account linking, two-way chat, Minecraft-to-Discord roles, configurable rewards, giveaways and staff tools in one plugin. **Version 1.4.0** adds support tickets answered from Discord, a staff `/whois`, server health alerts, Discord-to-Minecraft groups and image links in chat, and is lighter on busy servers, while preserving existing account links, custom settings and translations.
+DyDiscord combines private account linking, two-way chat, Minecraft-to-Discord roles, configurable rewards, giveaways and staff tools in one plugin. **Version 1.5.0** adds a staff chat bridge, Discord pings from Minecraft chat, a live player count in the bot status and channel topic, blocked words and blocked console commands, cleaner Discord cards and a lighter console relay, while preserving existing account links, custom settings and translations.
 
 ---
 
-## New in 1.4.0
+## New in 1.5.0
 
-**Support tickets.** `/ticket <message>` opens a thread in your tickets channel. Staff reply in the thread and the player reads it in game, even after rejoining. `/ticket close` closes it.
+**Staff chat.** `/staffchat <message>` (or `/sc`) talks to online staff and a private Discord channel at the same time. Replies written in that channel show in game for staff only, and staff chat never reaches the server console.
 
-**Staff lookups.** The Discord command `/whois <player>` privately shows a player's linked account and when they were last seen. Only members with Manage Server, or the roles you choose, can use it.
+**Discord pings.** With `chat.mentions`, writing `@Name` in Minecraft chat pings that player's linked Discord account. Only online, visible, linked players can be pinged.
 
-**Health alerts.** Low TPS, high memory use and player-count milestones are posted to a staff channel, with a cooldown per kind.
+**Live player count.** The bot can show "12/50 players online" as its Discord status, and a channel topic can show players, TPS and the Minecraft version, with an offline line when the server stops.
 
-**Discord roles to LuckPerms groups.** Linked players get a LuckPerms group while they hold a Discord role. Groups given by hand are never removed, and staff groups need your explicit permission.
+**Blocked words and commands.** `chat.blocked-words` keeps chosen words out of the relay in both directions. `console.commands.blocked-commands` keeps commands such as `op` or `stop` out of the Discord console, even for allowed staff.
 
-**Images in chat.** Discord images, files and stickers appear in Minecraft as clickable `[image]` links.
+**Cleaner cards.** Tickets, logs, alerts and `/whois` use a new card layout with a small source and time footer. The status card shows uptime and a colored TPS mark, and join and leave cards show the player's head with webhook chat.
 
-**Lighter and faster.** Fewer Discord events, faster chat relay and message rendering, quicker reloads and quieter background work.
+**Lighter and safer.** Fewer Discord requests from the console relay, faster log cleanup and chat relay, and fixes for archived ticket threads and Folia session numbers.
 
 Every new option starts off.
-
-## Added in 1.3.0
-
-**Player names and heads.** With `chat.webhook.enabled`, Minecraft chat is posted through a channel webhook under the player's name and rank, with their head as the picture. The bot needs Manage Webhooks; without it chat is sent as the bot as before.
-
-**Advancements and first joins.** `chat.events.advancement` announces the advancements Minecraft announces in chat, and `chat.events.first-join` welcomes new players. Both start off.
-
-## Added in 1.2.0
-
-**Cheat checks.** `/cheatcheck <player>` (Turkish `/hile-kontrol`) puts a title on the player's screen, a warning in chat and a sound, repeated until the check ends. A linked player gets a Discord message, by DM or in a channel, asking them to join your voice channel. The player stays in place and can only use the commands you allow. Leaving during a check can run console commands such as a ban. Staff see every step in game and in a Discord log.
-
-**Player reports.** `/report <player> <reason>` (`/rapor`) tells online staff and posts the report, with the reported player's location, to a Discord channel. An optional role is mentioned.
-
-**Required linking.** With `linking.require-to-join`, players without a linked account cannot join; the kick screen shows their linking code and your invitation. Operators can be let through.
-
-**Nickname and ban sync.** Linked members can carry their Minecraft name as their Discord nickname. Bans can follow from Minecraft to Discord, from Discord to Minecraft, or both.
-
-**Folia.** The same JAR runs on Bukkit, Spigot, Paper, Purpur and Folia.
-
-**DyHomes logs.** Warps created, moved and deleted, homes made public and, if you want them, every DyHomes teleport.
-
-Version 1.1.0 added the status card, DyClaim and DyRTP logs, PlaceholderAPI, German, Spanish and Russian, MiniMessage and the developer API.
 
 ## Choose your server build
 
 | Package | JAR | First startup |
 | --- | --- | --- |
-| Small | `DyDiscord-1.4.0.jar` | Internet access to resolve required libraries |
-| Standalone | `DyDiscord-1.4.0-standalone.jar` | Libraries included; available on GitHub |
+| Small | `DyDiscord-1.5.0.jar` | Internet access to resolve required libraries |
+| Standalone | `DyDiscord-1.5.0-standalone.jar` | Libraries included; available on GitHub |
 
 Install **one** JAR per server. Both packages provide the same features for **Bukkit, Spigot, Paper, Purpur and Folia**, with **Minecraft 1.20.x–26.x** as the current compatibility range. Stop the server and back up the full DyDiscord folder before replacing the JAR. Existing accounts do not need to be linked again.
 
@@ -81,7 +59,7 @@ Forward public Minecraft chat to Discord, Discord chat to Minecraft, or both. Me
 
 Minecraft ranks can come from LuckPerms, with Vault Chat as a display fallback. Discord messages use the member's server display name and highest eligible role, including its primary color. Players can use `/dydiscord chat on|off` to show or hide incoming Discord chat for themselves.
 
-Forwarded messages do not create Discord mention notifications. Bot/webhook messages and edits are not relayed; with `chat.attachments`, images, files and stickers appear as clickable links. Unknown Minecraft chat listeners pause outbound forwarding to protect private or moderated conversations; those systems need a supported integration.
+Forwarded messages do not create Discord mention notifications, unless `chat.mentions` is on: then `@Name` pings only that linked, online player. Bot/webhook messages and edits are not relayed; with `chat.attachments`, images, files and stickers appear as clickable links. Unknown Minecraft chat listeners pause outbound forwarding to protect private or moderated conversations; those systems need a supported integration.
 
 ## Keep Discord roles in step
 
@@ -101,7 +79,7 @@ Relay actual server output to a separate console channel. Optionally authorize t
 
 The relay shows real server output without extra technical acceptance/rejection replies. Normal shutdown attempts a short yellow notification before disconnecting; bot restarts and reloads do not send it. Delivery cannot be guaranteed during crashes or network failures.
 
-A separate status card keeps one message up to date with the server state, and an optional log channel follows DyClaim, DyRTP and DyHomes activity. Health alerts warn staff about low TPS, high memory use and player milestones, and support tickets and `/whois` help staff answer players from Discord.
+A separate status card keeps one message up to date with the server state, and an optional log channel follows DyClaim, DyRTP and DyHomes activity. Health alerts warn staff about low TPS, high memory use and player milestones, and support tickets, `/whois` and staff chat help staff answer players from Discord. The bot status and a channel topic can show the live player count.
 
 ## Familiar commands
 
@@ -115,11 +93,12 @@ A separate status card keeps one message up to date with the server state, and a
 | `/report <player> <reason>` | Report a player to the staff |
 | `/ticket <message>` or `close` | Open, add to or close a support ticket |
 | `/cheatcheck <player> [end]` | Start or end a cheat check (staff) |
+| `/staffchat <message>` | Talk in staff chat, also in Discord (`dydiscord.staffchat`) |
 | `/dyda help [page]` | Browse permitted administrator commands |
 | `/dyda doctor` | Check setup, intents and permissions |
 | `/dyda reload` | Apply valid settings and translations |
 
-Turkish examples include `/dydiscord eşle`, `/dydiscord kaldır`, `/dydiscord sohbet aç`, `/rapor`, `/destek <mesaj>`, `/hile-kontrol <oyuncu> [bitir]`, `/dyda yardım` and `/dyda kontrol`. The long `/dydiscord admin` path remains available.
+The long `/dydiscord admin` path remains available.
 
 ## Get started
 

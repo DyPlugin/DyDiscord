@@ -61,7 +61,7 @@ public final class Alerts {
         TextChannel channel=bot.channel(settings.channel());
         if(!channel.getGuild().getSelfMember().hasPermission(channel,Permission.VIEW_CHANNEL,Permission.MESSAGE_SEND))return;
         String role=settings.pingRole();String body=(role.isEmpty()?"":"<@&"+role+">\n")+bot.text(alert.key(),alert.values());
-        var message=new MessageCreateBuilder().setComponents(Cards.text(body,alert.color())).useComponentsV2().setAllowedMentions(List.of());if(!role.isEmpty())message.mentionRoles(role);
+        var message=new MessageCreateBuilder().setComponents(Cards.log(body,alert.color(),"",plugin.clock().instant())).useComponentsV2().setAllowedMentions(List.of());if(!role.isEmpty())message.mentionRoles(role);
         bot.await(channel.sendMessage(message.build()));
     }
 }

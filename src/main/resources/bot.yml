@@ -37,6 +37,8 @@ console:
     # Let Discord Administrators use the console in addition to allowed roles.
     allowed-role-ids: [""]
     # Trusted Discord role IDs as quoted strings; [""] allows no roles. Role names are not authorization.
+    blocked-commands: [""]
+    # Command names Discord can never run, even for allowed roles, for example ["stop", "op", "deop"]. [""] blocks nothing.
 
 roles:
 # Optional Minecraft -> Discord roles. Linking never grants Minecraft permissions.
@@ -103,6 +105,10 @@ chat:
     # Player head image; {uuid} and {name} are replaced. Must start with https://.
   attachments: false
   # Show Discord images, files and stickers in Minecraft as clickable [image], [file] and [sticker] links. Only Discord's own media links open.
+  mentions: false
+  # Writing @PlayerName in Minecraft chat pings that player's linked Discord account; online, visible players only, at most three per message.
+  blocked-words: [""]
+  # Chat containing one of these words (any case, whole words) is not relayed in either direction. [""] relays everything.
 
 boost-rewards:
 # Optional Discord boost rewards, executed as Minecraft console commands.
@@ -247,3 +253,23 @@ discord-groups:
   # Staff-like groups (admin, mod, owner and similar names) and groups with the * permission are only granted when listed here.
   recheck-seconds: 300
   # Recheck online linked players periodically, in seconds (60-3600); joins, links and unlinks are checked at once.
+staff-chat:
+# Private staff chat: /staffchat <message> in game and one Discord channel, in both directions. Turning it on or off needs a bot restart.
+  enabled: false
+  # Needs Message Content intent to bring Discord messages into the game. Players need the dydiscord.staffchat permission.
+  channel-id: ""
+  # Private staff text channel ID, quoted as text; must differ from the console, panel, chat and tickets channels.
+presence:
+# The bot's activity in the member list shows the online player count. Reload applies.
+  enabled: false
+  # Show the visible online player count, refreshed every minute when it changes.
+  type: watching
+  # playing, watching, listening or competing.
+channel-topic:
+# Keeps a channel topic current with the player count, TPS and version, and shows Offline after a normal shutdown. Reload applies.
+  enabled: false
+  # Needs the Manage Channels permission in that channel.
+  channel-id: ""
+  # Text channel ID, quoted as text; blank uses chat.channel-id.
+  interval-minutes: 10
+  # Minutes between updates (10-1440); the topic only changes when its text changed. Discord allows two topic edits per ten minutes.

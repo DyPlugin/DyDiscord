@@ -82,5 +82,5 @@ class ServerInfoTest {
     private DyDiscord host()throws Exception{
         var plugin=mock(DyDiscord.class);var server=mock(Server.class);when(plugin.getServer()).thenReturn(server);when(plugin.settings()).thenReturn(TestSupport.settings());when(server.isPrimaryThread()).thenReturn(true);when(server.getBukkitVersion()).thenReturn("1.20.4-R0.1-SNAPSHOT");when(server.getMaxPlayers()).thenReturn(100);return plugin;
     }
-    private Player player(){var player=mock(Player.class);when(player.getUniqueId()).thenReturn(UUID.randomUUID());when(player.getMetadata(anyString())).thenReturn(List.of());when(player.canSee(any(Player.class))).thenReturn(true);return player;}
+    private Player player(){var player=mock(Player.class);when(player.getUniqueId()).thenReturn(UUID.randomUUID());when(player.hasMetadata(anyString())).thenReturn(true);when(player.getMetadata(anyString())).thenReturn(List.of());when(player.canSee(any(Player.class))).thenReturn(true);return player;}
 }

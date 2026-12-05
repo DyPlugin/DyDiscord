@@ -46,6 +46,11 @@ public final class Whois {
         if(!seen.online())return plugin.messages().render(true,lang,"whois-not-found",Map.of("query",dev.dydiscord.chat.ChatText.plain(value,32)));
         return plugin.messages().render(true,lang,"whois-not-linked",Map.of("player",seen.name()))+"\n"+seenLine;
     }
+    /** The private reply card: a heading, the lookup, and a green accent while the player is online. */
+    public static net.dv8tion.jda.api.components.container.Container card(String body,String onlineLine,String heading){
+        boolean online=!onlineLine.isBlank()&&body.contains(onlineLine);
+        return Cards.titled("🔎 "+heading,body,null,online?0x55AA55:Cards.BLURPLE);
+    }
     record Seen(boolean online,long lastPlayed,String name) {}
     /** Main thread: an online player counts only when the vanish policy shows them; otherwise the last logout time. */
     static Seen seen(DyDiscord plugin,UUID known,String name){

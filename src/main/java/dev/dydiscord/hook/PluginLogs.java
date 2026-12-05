@@ -51,10 +51,12 @@ public final class PluginLogs implements Listener {
         plugin.submit(()->{
             try{TextChannel channel=plugin.bot().channel(channelId);
                 if(!channel.getGuild().getSelfMember().hasPermission(channel,Permission.VIEW_CHANNEL,Permission.MESSAGE_SEND,Permission.MESSAGE_EMBED_LINKS))return null;
-                channel.sendMessage(dev.dydiscord.discord.PanelView.create(dev.dydiscord.discord.Cards.text(plugin.bot().text(entry.key(),entry.values()),entry.color()))).setAllowedMentions(List.of()).queue(v->{},plugin::error);
+                channel.sendMessage(dev.dydiscord.discord.PanelView.create(dev.dydiscord.discord.Cards.log(plugin.bot().text(entry.key(),entry.values()),entry.color(),source(entry.event()),plugin.clock().instant()))).setAllowedMentions(List.of()).queue(v->{},plugin::error);
             }finally{pending.decrementAndGet();}return null;
         }).exceptionally(e->{plugin.error(e);return null;});
     }
+    /** The plugin an event comes from, for the log footer. */
+    static String source(String event){return event.startsWith("dyclaim.")?"DyClaim":event.startsWith("dyrtp.")?"DyRTP":event.startsWith("dyhomes.")?"DyHomes":"";}
     /** Turns a DyClaim, DyRTP or DyHomes event into a log entry; null for events that are not logged. */
     public static Entry entry(Event fired)throws ReflectiveOperationException{
         String type=fired.getClass().getSimpleName();

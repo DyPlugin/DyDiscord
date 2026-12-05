@@ -68,7 +68,7 @@ class UserExperience101Test {
         verify(host).message(eq(sender),eq("help-page-invalid"),any());verify(sender,never()).sendMessage(anyString());
         router.onCommand(sender,mock(org.bukkit.command.Command.class),"dydiscord",new String[]{"admin","yardım","1"});
         var lines=org.mockito.ArgumentCaptor.forClass(String.class);verify(sender,atLeastOnce()).sendMessage(lines.capture());
-        assertEquals(8,lines.getAllValues().stream().filter(line->line.startsWith("§6/dydiscord")).count());
+        assertEquals(8,lines.getAllValues().stream().filter(line->line.startsWith("§9/dydiscord")).count());
         assertTrue(router.onTabComplete(sender,mock(org.bukkit.command.Command.class),"dydiscord",new String[]{"admin","yardım",""}).stream().allMatch(value->value.matches("[1-9][0-9]*")));
     }
     @Test void automaticInvitationCannotOverwriteAnOwnersPendingDiskEdit()throws Exception{

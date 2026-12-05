@@ -473,3 +473,11 @@ chat-attachment-sticker: "&b[sticker]"
 # Text shown for chat attachment sticker.
 chat-attachment-hover: "&7Haz clic para abrir {name}"
 # Hover text of an attachment label; keep {name}.
+staffchat-usage: "&cUso: /staffchat <mensaje>"
+# Staff chat texts; keep the placeholders.
+staffchat-disabled: "&cEl chat del staff no está activado en este servidor."
+# Text shown for staffchat disabled.
+staffchat-format: "&d[Staff] &f{player}&7: &f{message}"
+# A staff chat line written in game; keep {player} and {message}.
+staffchat-discord-format: "&d[Staff] &9Discord &8» &f{name}&7: &f{message}"
+# A staff chat line from Discord; keep {name} and {message}.

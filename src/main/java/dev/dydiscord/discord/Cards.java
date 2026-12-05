@@ -19,6 +19,18 @@ public final class Cards {
     /** A plain text card, for short private replies. */
     public static Container text(String body){return text(body,BLURPLE);}
     public static Container text(String body,int color){return Container.of(TextDisplay.of(bound(body.isBlank()?"​":body,LIMIT))).withAccentColor(color);}
+    /** 1.5.0 card layout: a heading, a thin divider, the body and an optional small footer line. */
+    public static Container titled(String title,String body,String footer,int color){
+        List<ContainerChildComponent> parts=new ArrayList<>();int budget=LIMIT;
+        if(title!=null&&!title.isBlank()){String head=bound("### "+title.replace('\n',' '),300);parts.add(TextDisplay.of(head));budget-=head.length();parts.add(Separator.createDivider(Separator.Spacing.SMALL));}
+        String text=bound(body==null||body.isBlank()?"​":body,Math.max(1,budget-(footer==null?0:Math.min(footer.length()+4,200))));parts.add(TextDisplay.of(text));
+        if(footer!=null&&!footer.isBlank())parts.add(TextDisplay.of(bound("-# "+footer.replace('\n',' '),200)));
+        return Container.of(parts).withAccentColor(color);
+    }
+    /** A log line with a small footer naming its source and the Discord-local time it happened. */
+    public static Container log(String body,int color,String source,java.time.Instant when){
+        String time="<t:"+when.getEpochSecond()+":t>";return titled(null,body,source==null||source.isBlank()?time:source+" · "+time,color);
+    }
     /** Server output keeps its code block inside a neutral card. */
     public static Container console(String output){return text(output,CONSOLE);}
     /** Title and description, then fields (inline fields share a line), then footer and timestamp. */

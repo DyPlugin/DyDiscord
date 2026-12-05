@@ -472,3 +472,11 @@ chat-attachment-sticker: "&b[çıkartma]"
 # Text shown for chat attachment sticker.
 chat-attachment-hover: "&7{name} dosyasını açmak için tıkla"
 # Hover text of an attachment label; keep {name}.
+staffchat-usage: "&cKullanım: /staffchat <mesaj>"
+# Staff chat texts; keep the placeholders.
+staffchat-disabled: "&cYetkili sohbeti bu sunucuda açık değil."
+# Text shown for staffchat disabled.
+staffchat-format: "&d[Yetkili] &f{player}&7: &f{message}"
+# A staff chat line written in game; keep {player} and {message}.
+staffchat-discord-format: "&d[Yetkili] &9Discord &8» &f{name}&7: &f{message}"
+# A staff chat line from Discord; keep {name} and {message}.

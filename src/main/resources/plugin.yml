@@ -33,6 +33,11 @@ commands:
     aliases: [destek, talep, dyticket]
     usage: /ticket <message> | /ticket close
     permission: dydiscord.ticket
+  staffchat:
+    description: Talk with the staff in game and on Discord
+    aliases: [sc, ysohbet, yetkilisohbet]
+    usage: /staffchat <message>
+    permission: dydiscord.staffchat
 permissions:
   dydiscord.player:
     default: true
@@ -86,6 +91,7 @@ permissions:
       dydiscord.cheatcheck.notify: true
       dydiscord.report.notify: true
       dydiscord.ticket.notify: true
+      dydiscord.staffchat: true
   dydiscord.invite:
     default: false
   dydiscord.help:
@@ -189,4 +195,7 @@ permissions:
     default: false
   dydiscord.ticket.notify:
     description: See new tickets in game and skip the ticket cooldown
+    default: false
+  dydiscord.staffchat:
+    description: Read and write staff chat with /staffchat
     default: false

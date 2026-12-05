@@ -22,6 +22,12 @@ public final class StatusCard {
     private dev.dydiscord.util.Tasks.Task task;private int interval;
     /** The stored card location, read from the database once and then kept in memory; null until first read. */
     private volatile Optional<String[]> location;
+    /** What the card showed last and when; an unchanged card is edited again only after REPUBLISH, keeping the update time fresh. */
+    private volatile String shown="";private volatile Instant shownAt=Instant.EPOCH;
+    static final java.time.Duration REPUBLISH=java.time.Duration.ofMinutes(10);
+    /** When the server process started, for the uptime line. */
+    private static final long STARTED=startTime();
+    private static long startTime(){try{return java.lang.management.ManagementFactory.getRuntimeMXBean().getStartTime()/1000;}catch(RuntimeException|LinkageError unavailable){return System.currentTimeMillis()/1000;}}
     public StatusCard(DyDiscord plugin){this.plugin=plugin;}
 
     /** Applies the current settings; call on the main thread after startup and every reload. */
@@ -50,13 +56,20 @@ public final class StatusCard {
     private void publish(Snapshot snapshot,boolean online)throws Exception{
         String channelId=plugin.settings().integrations().statusChannel();TextChannel channel=plugin.bot().channel(channelId);
         if(!channel.getGuild().getSelfMember().hasPermission(channel,Permission.VIEW_CHANNEL,Permission.MESSAGE_SEND,Permission.MESSAGE_EMBED_LINKS))throw new IllegalStateException("Status card channel permissions unavailable");
-        MessageEmbed card=card(plugin.messages(),plugin.bot().activeLanguage(),snapshot,online,Instant.now());
+        String lang=plugin.bot().activeLanguage();Instant now=Instant.now();
+        String signature=signature(channelId,lang,snapshot,online);
         Optional<String[]> stored=location;if(stored==null)location=stored=plugin.store().statusCard();
+        if(online&&stored.isPresent()&&stored.get()[0].equals(channelId)&&signature.equals(shown)&&now.isBefore(shownAt.plus(REPUBLISH)))return;
+        MessageEmbed card=card(plugin.messages(),lang,snapshot,online,now);
         if(stored.isPresent()&&stored.get()[0].equals(channelId)){
-            try{plugin.bot().await(channel.editMessageById(stored.get()[1],PanelView.update(Cards.of(card))).setAllowedMentions(List.of()));return;}
+            try{plugin.bot().await(channel.editMessageById(stored.get()[1],PanelView.update(Cards.of(card))).setAllowedMentions(List.of()));shown=signature;shownAt=now;return;}
             catch(ErrorResponseException missing){if(missing.getErrorResponse()!=ErrorResponse.UNKNOWN_MESSAGE)throw missing;}
         }
-        String id=plugin.bot().await(channel.sendMessage(PanelView.create(Cards.of(card))).setAllowedMentions(List.of())).getId();plugin.store().statusCard(channelId,id);location=Optional.of(new String[]{channelId,id});
+        String id=plugin.bot().await(channel.sendMessage(PanelView.create(Cards.of(card))).setAllowedMentions(List.of())).getId();plugin.store().statusCard(channelId,id);location=Optional.of(new String[]{channelId,id});shown=signature;shownAt=now;
+    }
+    /** Everything the card shows except its timestamps. */
+    static String signature(String channel,String lang,Snapshot snapshot,boolean online){
+        ServerInfo.Snapshot server=snapshot.server();return channel+"|"+lang+"|"+online+"|"+server.serverName()+"|"+server.online()+"/"+server.maximum()+"|"+server.version()+"|"+(snapshot.tps()<0?"-":String.format(Locale.ROOT,"%.1f",Math.min(20,snapshot.tps())));
     }
     public static MessageEmbed card(Messages messages,String lang,Snapshot snapshot,boolean online,Instant now){
         ServerInfo.Snapshot server=snapshot.server();
@@ -66,10 +79,13 @@ public final class StatusCard {
         if(online){
             card.addField(messages.get(true,lang,"server-info-players"),server.online()+"/"+server.maximum(),true);
             card.addField(messages.get(true,lang,"server-info-version"),Messages.safeDiscord(server.version()),true);
-            if(snapshot.tps()>=0)card.addField(messages.get(true,lang,"status-card-tps"),String.format(Locale.ROOT,"%.1f",Math.min(20,snapshot.tps())),true);
+            if(snapshot.tps()>=0)card.addField(messages.get(true,lang,"status-card-tps"),tpsIcon(snapshot.tps())+" "+String.format(Locale.ROOT,"%.1f",Math.min(20,snapshot.tps())),true);
+            card.addField(messages.get(true,lang,"status-card-uptime"),"<t:"+STARTED+":R>",true);
         }
         return card.build();
     }
+    /** A coloured dot for the TPS value: green from 18, yellow from 15, red below. */
+    static String tpsIcon(double tps){return tps>=18?"🟢":tps>=15?"🟡":"🔴";}
     /** Paper and its forks report TPS; Spigot does not, so the field is left out there. */
     private double tps(){return dev.dydiscord.util.Tps.current(plugin.getServer());}
 }
