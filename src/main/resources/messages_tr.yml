@@ -480,3 +480,9 @@ staffchat-format: "&d[Yetkili] &f{player}&7: &f{message}"
 # A staff chat line written in game; keep {player} and {message}.
 staffchat-discord-format: "&d[Yetkili] &9Discord &8» &f{name}&7: &f{message}"
 # A staff chat line from Discord; keep {name} and {message}.
+setup-login-waiting: "&eDiscord giriş isteğine henüz yanıt vermedi. Yanıt gelince bot kendiliğinden bağlanır; Discord'un istek sınırı birkaç dakika sürebilir. Yeniden denemek için /dyda bot yenidenbaşlat yazın."
+# Discord delays the login; the bot keeps waiting in the background.
+link-account-too-new: "&cBu Discord hesabı çok yeni. Eşlemek için hesabın en az {days} günlük olması gerekir."
+# Shown when linking.min-discord-account-age-days refuses an account; keep {days}.
+link-reminder: "&7Minecraft hesabınız henüz eşlenmemiş. Discord ile bağlamak için buraya tıklayın veya &6/discord eşle &7yazın."
+# Join reminder of linking.join-reminder; clicking it requests a code.

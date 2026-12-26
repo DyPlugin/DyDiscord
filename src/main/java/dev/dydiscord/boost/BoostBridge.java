@@ -103,5 +103,5 @@ public final class BoostBridge implements AutoCloseable {
     }
     private static boolean safeName(String name){return name!=null&&name.matches("[A-Za-z0-9_]{1,16}");}
     private void warn(){Instant now=clock.instant();if(!now.isBefore(lastWarning.plusSeconds(30))){lastWarning=now;host.warning("Boost reward reconciliation is incomplete; uncertain command attempts are never replayed (values withheld).");}}
-    @Override public void close(){closed=true;synchronized(signals){signals.clear();}worker.shutdownNow();}
+    @Override public void close(){closed=true;synchronized(signals){signals.clear();}worker.shutdownNow();dev.dydiscord.util.PluginThreads.finish(worker);}
 }

@@ -67,7 +67,13 @@ public final class Tickets implements TabExecutor,Listener {
     /** Replies that arrived while the player was offline. */
     @EventHandler(priority=EventPriority.MONITOR) public void join(PlayerJoinEvent event){
         if(!plugin.ready()||!plugin.settings().features().tickets().enabled())return;Player player=event.getPlayer();UUID uuid=player.getUniqueId();
-        plugin.submit(()->{for(FeatureStore.Reply reply:store.takeReplies(uuid))plugin.message(player,"ticket-reply",Map.of("staff",reply.author(),"message",reply.message()));return null;}).exceptionally(e->{plugin.error(e);return null;});
+        plugin.submit(()->{
+            List<FeatureStore.Reply> replies=store.takeReplies(uuid);if(replies.isEmpty())return null;boolean shown=false;
+            // The player may leave before the server thread gets here; the replies then wait for the next join.
+            try{shown=plugin.mainValue(()->{if(!player.isOnline())return false;for(FeatureStore.Reply reply:replies)plugin.message(player,"ticket-reply",Map.of("staff",reply.author(),"message",reply.message()));return true;});}
+            finally{if(!shown)for(FeatureStore.Reply reply:replies)store.queueReply(uuid,reply.author(),reply.message());}
+            return null;
+        }).exceptionally(e->{plugin.error(e);return null;});
     }
     @Override public List<String> onTabComplete(CommandSender sender,Command command,String alias,String[] args){
         if(args.length!=1||!sender.hasPermission("dydiscord.ticket")||!plugin.ready())return List.of();

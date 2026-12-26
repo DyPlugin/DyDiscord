@@ -44,7 +44,7 @@ public final class DiscordGroups implements AutoCloseable {
         if(!groups.enabled()){synchronized(queue){queue.clear();}return;}
         Instant now=clock.instant();if(!now.isBefore(nextRecheck)){nextRecheck=now.plusSeconds(groups.recheckSeconds());for(UUID uuid:online.get())enqueue(uuid);}
         List<UUID> batch=new ArrayList<>();synchronized(queue){var it=queue.iterator();while(it.hasNext()&&batch.size()<PER_TICK){batch.add(it.next());it.remove();}}
-        for(UUID uuid:batch)try{reconcile(uuid);}catch(Exception failure){errors.accept(failure);}
+        for(UUID uuid:batch)if(!closed)try{reconcile(uuid);}catch(Exception failure){errors.accept(failure);}
     }
     /** Brings one player's DyDiscord-granted groups in line with their Discord roles. Deterministic test seam. */
     public void reconcile(UUID uuid)throws Exception{
@@ -54,9 +54,9 @@ public final class DiscordGroups implements AutoCloseable {
         if(link.isEmpty())desired=Set.of();
         else{if(!members.available())return;Set<String> roles=members.roles(link.get().discord());desired=roles==null?Set.of():groups.desired(roles);}
         Set<String> granted=grants.grants(uuid);
-        for(String group:granted)if(!desired.contains(group)){current.remove(uuid,group);grants.revoke(uuid,group);}
+        for(String group:granted)if(!closed&&!desired.contains(group)){current.remove(uuid,group);grants.revoke(uuid,group);}
         for(String group:desired){
-            if(granted.contains(group))continue;
+            if(closed)return;if(granted.contains(group))continue;
             if(!groups.trusted(group)){warn("staff:"+group);continue;}
             Writer.Check check=current.check(group);
             if(check==Writer.Check.MISSING){warn("missing:"+group);continue;}
@@ -66,5 +66,9 @@ public final class DiscordGroups implements AutoCloseable {
         }
     }
     private void warn(String key){if(warned.add(key))warnings.accept(key);}
-    @Override public void close(){closed=true;worker.shutdownNow();synchronized(queue){queue.clear();}}
+    /**
+     * Lets a running group change finish first. Interrupting it between LuckPerms and the data file would leave a group
+     * with the player that DyDiscord no longer knows as its own and never removes.
+     */
+    @Override public void close(){closed=true;worker.shutdown();synchronized(queue){queue.clear();}PluginThreads.finish(worker);if(!worker.isTerminated()){worker.shutdownNow();PluginThreads.finish(worker);}}
 }

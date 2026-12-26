@@ -9,7 +9,7 @@ import java.util.*;
 /** Only known, localized repair messages can be broadcast; no exception text is accepted. */
 public final class AdminWarnings implements AutoCloseable {
     private static final Set<String> ALLOWED;
-    static{Set<String> keys=new HashSet<>(Set.of("setup-intents-denied","setup-connection-failed","setup-chat-conflict","setup-chat-adapter","startup-failed"));for(SetupProblem.Code code:SetupProblem.Code.values())keys.add(new SetupProblem(code).key());ALLOWED=Set.copyOf(keys);}
+    static{Set<String> keys=new HashSet<>(Set.of("setup-intents-denied","setup-connection-failed","setup-login-waiting","setup-chat-conflict","setup-chat-adapter","startup-failed"));for(SetupProblem.Code code:SetupProblem.Code.values())keys.add(new SetupProblem(code).key());ALLOWED=Set.copyOf(keys);}
     private final DyDiscord plugin;
     private final Map<String,Instant> last=new HashMap<>();
     private volatile boolean closed;

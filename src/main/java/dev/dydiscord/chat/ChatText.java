@@ -40,6 +40,8 @@ public final class ChatText {
         String prefix=plain(rank,64);Map<String,String> values=Map.of("rank",prefix.isEmpty()?"":"**"+markdown(prefix)+"** ","name",markdown(plain(name,64)),"message",markdown(plain(message,800)));
         return substitute(template,values);
     }
+    /** A staff alert from another plugin; source and text are plain text, so formatting, mentions and masked links stay visible characters. */
+    public static String staffAlert(String template,String source,String text){return substitute(template,Map.of("source",markdown(source),"text",markdown(text)));}
     private static String markdown(String value){return MARKDOWN.matcher(Messages.safeDiscord(value)).replaceAll("\\\\$1");}
     public static String event(String template,String name,String death){return substitute(template,Map.of("name",markdown(plain(name,64)),"death",markdown(plain(death,1200))));}
     public static String advancement(String template,String name,String title){return substitute(template,Map.of("name",markdown(plain(name,64)),"advancement",markdown(plain(title,128))));}

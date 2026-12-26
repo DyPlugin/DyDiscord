@@ -6,23 +6,23 @@
 
 DyDiscord is a Minecraft–Discord integration plugin for survival, SMP and community servers. Connect player accounts, bring conversations together and follow your server through your own Discord bot.
 
-DyDiscord combines private account linking, two-way chat, Minecraft-to-Discord roles, configurable rewards, giveaways and staff tools in one plugin. **Version 1.5.0** adds a staff chat bridge, Discord pings from Minecraft chat, a live player count in the bot status and channel topic, blocked words and blocked console commands, cleaner Discord cards and a lighter console relay, while preserving existing account links, custom settings and translations.
+DyDiscord combines private account linking, two-way chat, Minecraft-to-Discord roles, configurable rewards, giveaways and staff tools in one plugin. **Version 1.6.0** supports Minecraft 26.4.1, limits server shutdown to 10 seconds and adds staff alerts from other plugins, a freeze alert, ticket transcripts, a minimum Discord account age and a link reminder, while preserving existing account links, custom settings and translations.
 
 ---
 
-## New in 1.5.0
+## New in 1.6.0
 
-**Staff chat.** `/staffchat <message>` (or `/sc`) talks to online staff and a private Discord channel at the same time. Replies written in that channel show in game for staff only, and staff chat never reaches the server console.
+**Shutdown with a time limit.** DyDiscord stops within 10 seconds, even when Discord does not answer or a database call is stuck. The last 3 seconds are kept for closing the data files.
 
-**Discord pings.** With `chat.mentions`, writing `@Name` in Minecraft chat pings that player's linked Discord account. Only online, visible, linked players can be pinged.
+**Staff alerts.** Other plugins can post short notices in a private staff channel through the DyDiscord API. Turn it on with `staff-alerts.enabled` and `staff-alerts.channel-id`.
 
-**Live player count.** The bot can show "12/50 players online" as its Discord status, and a channel topic can show players, TPS and the Minecraft version, with an offline line when the server stops.
+**Freeze alert.** `alerts.freeze-seconds` warns staff in Discord when the server thread stops ticking while players are online, and again when it continues.
 
-**Blocked words and commands.** `chat.blocked-words` keeps chosen words out of the relay in both directions. `console.commands.blocked-commands` keeps commands such as `op` or `stop` out of the Discord console, even for allowed staff.
+**Ticket transcripts.** `tickets.transcript-channel-id` receives a text file of the conversation when a player closes a ticket.
 
-**Cleaner cards.** Tickets, logs, alerts and `/whois` use a new card layout with a small source and time footer. The status card shows uptime and a colored TPS mark, and join and leave cards show the player's head with webhook chat.
+**Safer linking.** `linking.min-discord-account-age-days` refuses Discord accounts that are too new. `linking.join-reminder` shows unlinked players a clickable message after they join.
 
-**Lighter and safer.** Fewer Discord requests from the console relay, faster log cleanup and chat relay, and fixes for archived ticket threads and Folia session numbers.
+**Minecraft 26.4.1.** The supported range is now 1.20 to 26.4.1. Folia support covers builds up to 26.3.
 
 Every new option starts off.
 
@@ -30,10 +30,10 @@ Every new option starts off.
 
 | Package | JAR | First startup |
 | --- | --- | --- |
-| Small | `DyDiscord-1.5.0.jar` | Internet access to resolve required libraries |
-| Standalone | `DyDiscord-1.5.0-standalone.jar` | Libraries included; available on GitHub |
+| Small | `DyDiscord-1.6.0.jar` | Internet access to resolve required libraries |
+| Standalone | `DyDiscord-1.6.0-standalone.jar` | Libraries included; available on GitHub |
 
-Install **one** JAR per server. Both packages provide the same features for **Bukkit, Spigot, Paper, Purpur and Folia**, with **Minecraft 1.20.x–26.x** as the current compatibility range. Stop the server and back up the full DyDiscord folder before replacing the JAR. Existing accounts do not need to be linked again.
+Install **one** JAR per server. Both packages provide the same features for **Bukkit, Spigot, Paper, Purpur and Folia**, with **Minecraft 1.20 to 26.4.1** as the supported range. Folia support covers builds up to 26.3. Stop the server and back up the full DyDiscord folder before replacing the JAR. Existing accounts do not need to be linked again.
 
 Java 17 bytecode; use the runtime required by your server. Proxy platforms are outside the current support claim. Optional integrations must support your selected server too. [Compatibility notes](https://github.com/DyPlugin/DyDiscord/blob/main/docs/compatibility-test.md) · [Upgrade guide](https://github.com/DyPlugin/DyDiscord/blob/main/docs/upgrade-and-rollback.md) · [Downloads](https://github.com/DyPlugin/DyDiscord/releases)
 
@@ -41,7 +41,7 @@ Java 17 bytecode; use the runtime required by your server. Proxy platforms are o
 
 **Your bot, your community.** Use your own Discord application and keep account linking, chat and console output in separate channels. The bot runs inside Minecraft; no separate bot process or external database is required.
 
-**Private account management.** Players link through a private Discord form and view their account details privately. Unlinking requires confirmation. The account panel and private slash commands share the same account system.
+**Private account management.** Players link through a private Discord form and view their account details privately. Unlinking requires confirmation. An optional minimum age keeps new Discord accounts from linking. The account panel and private slash commands share the same account system.
 
 **Choose what you use.** Enable either chat direction, event messages, role synchronization, rewards or console access as needed. You can turn off the panel and keep command-based account access.
 
@@ -79,7 +79,7 @@ Relay actual server output to a separate console channel. Optionally authorize t
 
 The relay shows real server output without extra technical acceptance/rejection replies. Normal shutdown attempts a short yellow notification before disconnecting; bot restarts and reloads do not send it. Delivery cannot be guaranteed during crashes or network failures.
 
-A separate status card keeps one message up to date with the server state, and an optional log channel follows DyClaim, DyRTP and DyHomes activity. Health alerts warn staff about low TPS, high memory use and player milestones, and support tickets, `/whois` and staff chat help staff answer players from Discord. The bot status and a channel topic can show the live player count.
+A separate status card keeps one message up to date with the server state, and an optional log channel follows DyClaim, DyRTP and DyHomes activity. Health alerts warn staff about low TPS, high memory use, a frozen server and player milestones, and support tickets, `/whois` and staff chat help staff answer players from Discord. The bot status and a channel topic can show the live player count.
 
 ## Familiar commands
 
@@ -108,6 +108,19 @@ The long `/dydiscord admin` path remains available.
 4. Enable the required Discord intents for the features you use. Message commands, console input and incoming Discord chat need Message Content Intent; member-event features need Server Members Intent.
 
 Settings and messages include short English comments. Anonymous [bStats](https://bstats.org/plugin/bukkit/DyDiscord/34918) statistics can be turned off with `metrics.enabled: false`. Back up the complete data folder before upgrades; restoring local data does not undo Discord role changes or reward commands already executed.
+
+## Developer API
+
+`dev.dydiscord.api.DyDiscordAPI` gives other plugins read-only access to account links, and `AccountLinkEvent` and `AccountUnlinkEvent` report changes. Since 1.6.0, plugins can also post staff alerts:
+
+```java
+boolean queued = DyDiscordAPI.sendStaffAlert("MyShop", "Alex sold 64 diamonds for 1 coin");
+```
+
+- The call works from any thread and never waits for Discord.
+- It returns `true` when the alert was queued. It returns `false` when the bot is not connected, `staff-alerts.enabled` is off, no channel is set, a text is blank or the limit is reached.
+- Formatting and mentions are escaped. The source is cut at 32 characters and the text at 500.
+- One source can send 10 alerts a minute, all sources together 30.
 
 ## Source and support
 

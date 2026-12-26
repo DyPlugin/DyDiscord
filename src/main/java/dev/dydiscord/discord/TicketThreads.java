@@ -7,6 +7,7 @@ import net.dv8tion.jda.api.entities.Member;
 import net.dv8tion.jda.api.entities.channel.concrete.*;
 import net.dv8tion.jda.api.utils.messages.MessageCreateBuilder;
 import java.util.*;
+import java.util.concurrent.TimeUnit;
 
 /** Discord side of support tickets: one thread per ticket in the tickets channel. Every method blocks on Discord and runs on the plugin I/O worker. */
 public final class TicketThreads {
@@ -59,8 +60,22 @@ public final class TicketThreads {
     public void close(String threadId,String text)throws Exception{
         ThreadChannel thread=open(threadId);if(thread==null)return;
         bot.await(thread.sendMessage(dev.dydiscord.discord.PanelView.create(Cards.log(text,0xAAAAAA,"",plugin.clock().instant()))).setAllowedMentions(List.of()));
+        transcript(thread);
         var manager=thread.getManager().setArchived(true);if(thread.getGuild().getSelfMember().hasPermission(thread.getParentChannel(),Permission.MANAGE_THREADS))manager=manager.setLocked(true);
         bot.await(manager);
+    }
+    /** Copies the thread to tickets.transcript-channel-id as a text file; a failure is logged and never keeps the ticket open. */
+    private void transcript(ThreadChannel thread)throws InterruptedException{
+        String target=plugin.settings().guard().transcriptChannel();if(target.isEmpty())return;
+        try{
+            TextChannel channel=bot.channel(target);
+            if(!channel.getGuild().getSelfMember().hasPermission(channel,Permission.VIEW_CHANNEL,Permission.MESSAGE_SEND,Permission.MESSAGE_ATTACH_FILES))throw new IllegalStateException("Transcript channel permissions unavailable");
+            List<net.dv8tion.jda.api.entities.Message> messages=thread.getIterableHistory().takeAsync(Transcript.MAX_MESSAGES).get(20,TimeUnit.SECONDS);
+            var file=net.dv8tion.jda.api.utils.FileUpload.fromData(Transcript.text(thread.getName(),messages).getBytes(java.nio.charset.StandardCharsets.UTF_8),Transcript.fileName(thread.getName(),thread.getId()));
+            String text=bot.text("ticket-transcript",java.util.Map.of("title",thread.getName(),"count",Integer.toString(messages.size())));
+            bot.await(channel.sendMessage(Transcript.card(text,file)).setAllowedMentions(List.of()));
+        }catch(InterruptedException stopping){throw stopping;}
+        catch(Exception failure){plugin.error(failure);}
     }
     /** True for threads of the configured tickets channel. */
     public boolean ticketThread(ThreadChannel thread,Settings settings){String channel=settings.features().tickets().channel();return !channel.isEmpty()&&thread!=null&&thread.getParentChannel()!=null&&channel.equals(thread.getParentChannel().getId());}

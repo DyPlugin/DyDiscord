@@ -481,3 +481,9 @@ staffchat-format: "&d[Staff] &f{player}&7: &f{message}"
 # A staff chat line written in game; keep {player} and {message}.
 staffchat-discord-format: "&d[Staff] &9Discord &8» &f{name}&7: &f{message}"
 # A staff chat line from Discord; keep {name} and {message}.
+setup-login-waiting: "&eDiscord has not answered the login yet. The bot connects on its own when it does; a Discord rate limit can last several minutes. /dyda bot restart starts a new attempt."
+# Discord delays the login; the bot keeps waiting in the background.
+link-account-too-new: "&cThis Discord account is too new. It must be at least {days} days old to be linked."
+# Shown when linking.min-discord-account-age-days refuses an account; keep {days}.
+link-reminder: "&7Your Minecraft account is not linked yet. Click here or use &6/discord link &7to connect it with Discord."
+# Join reminder of linking.join-reminder; clicking it requests a code.

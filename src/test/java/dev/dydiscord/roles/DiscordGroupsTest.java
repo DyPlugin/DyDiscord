@@ -47,6 +47,19 @@ class DiscordGroupsTest {
         var bot=new LinkedHashMap<String,Object>();bot.put("discord-groups",Map.of("enabled",enabled,"rules",List.of(Map.of("role-id",VIP_ROLE,"group","vip"),Map.of("role-id",ADMIN_ROLE,"group","admin")),"staff-groups",staff));
         return Settings.read(Map.of(),bot,null);
     }
+    /** 1.6.0: an interrupted worker lost the record, so the group stayed with the player for good. */
+    @Test void closingWaitsUntilAGrantedGroupIsRecorded()throws Exception{
+        var adding=new java.util.concurrent.CountDownLatch(1);
+        var slow=new DiscordGroups.Writer(){
+            public boolean available(){return true;}
+            public boolean add(UUID id,String group)throws Exception{writer.add(id,group);adding.countDown();Thread.sleep(400);return true;}
+            public boolean remove(UUID id,String group)throws Exception{return writer.remove(id,group);}
+            public Check check(String group){return Check.OK;}
+        };
+        roles.add(VIP_ROLE);var closing=new DiscordGroups(()->settings,links,grants,new DiscordGroups.Members(){public boolean available(){return true;}public Set<String> roles(String id){return roles;}},slow,()->Set.of(player),new TestSupport.Time(),warnings::add,e->{});
+        closing.start();assertTrue(adding.await(10,java.util.concurrent.TimeUnit.SECONDS));closing.close();
+        assertEquals(Set.of("vip"),luckPerms.get(player));assertEquals(Set.of("vip"),grants.grants(player));
+    }
     @Test void discordRolesGrantGroupsAndOnlyOwnGrantsAreRemoved()throws Exception{
         roles.add(VIP_ROLE);engine.reconcile(player);
         assertEquals(Set.of("vip"),luckPerms.get(player));assertEquals(Set.of("vip"),grants.grants(player));

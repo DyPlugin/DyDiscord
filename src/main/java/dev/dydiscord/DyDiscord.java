@@ -8,6 +8,7 @@ import dev.dydiscord.linking.*;
 import dev.dydiscord.discord.*;
 import dev.dydiscord.console.*;
 import dev.dydiscord.util.PluginThreads;
+import dev.dydiscord.util.Shutdown;
 import org.bukkit.*;
 import org.bukkit.command.*;
 import org.bukkit.entity.Player;
@@ -55,6 +56,9 @@ public final class DyDiscord extends JavaPlugin implements Listener {
     /** 1.5.0: staff chat, and the player-count presence with the live channel topic. */
     private dev.dydiscord.chat.StaffChat staffChat;private dev.dydiscord.discord.ServerActivity activity;
     public dev.dydiscord.chat.StaffChat staffChat(){return staffChat;}
+    /** 1.6.0: staff alerts from other plugins and the freeze alert. */
+    private volatile dev.dydiscord.alerts.StaffAlerts staffAlerts;private dev.dydiscord.alerts.FreezeWatch freezeWatch;
+    public dev.dydiscord.alerts.StaffAlerts staffAlerts(){return staffAlerts;}
     public dev.dydiscord.support.Tickets tickets(){return tickets;}public dev.dydiscord.roles.DiscordGroups discordGroups(){return discordGroups;}
     private StatusCard statusCard;private dev.dydiscord.hook.PluginLogs pluginLogs;private dev.dydiscord.hook.PlaceholderHook placeholders;private dev.dydiscord.bstats.bukkit.Metrics metrics;
     private final Set<String> warnedTranslations=ConcurrentHashMap.newKeySet();
@@ -69,7 +73,7 @@ public final class DyDiscord extends JavaPlugin implements Listener {
         getServer().getPluginManager().registerEvents(this,this);
         cheatCheck=new dev.dydiscord.moderation.CheatCheck(this);reports=new dev.dydiscord.moderation.Reports(this);accountSync=new dev.dydiscord.moderation.AccountSync(this);
         featureStore=new dev.dydiscord.storage.FeatureStore(getDataFolder().toPath().resolve("data/features.db"));tickets=new dev.dydiscord.support.Tickets(this,featureStore);alerts=new dev.dydiscord.alerts.Alerts(this);
-        staffChat=new dev.dydiscord.chat.StaffChat(this);activity=new dev.dydiscord.discord.ServerActivity(this);
+        staffChat=new dev.dydiscord.chat.StaffChat(this);activity=new dev.dydiscord.discord.ServerActivity(this);staffAlerts=new dev.dydiscord.alerts.StaffAlerts(this);freezeWatch=new dev.dydiscord.alerts.FreezeWatch(this);
         for(var command:Map.of("cheatcheck",(TabExecutor)cheatCheck,"report",reports,"ticket",tickets,"staffchat",staffChat).entrySet()){PluginCommand registered=Objects.requireNonNull(getCommand(command.getKey()));registered.setExecutor(command.getValue());registered.setTabCompleter(command.getValue());}
         for(Listener listener:List.of(cheatCheck,accountSync,tickets,new dev.dydiscord.moderation.JoinGate(this)))getServer().getPluginManager().registerEvents(listener,this);
         for(Player p:getServer().getOnlinePlayers())sessions.put(p.getUniqueId(),sessionCounter.incrementAndGet());
@@ -87,19 +91,44 @@ public final class DyDiscord extends JavaPlugin implements Listener {
             communityCommands=new dev.dydiscord.community.CommunityCommands(this);
             try{giveaways=new dev.dydiscord.giveaway.GiveawayService(this);}catch(Exception failure){error(failure);getLogger().warning(ConsoleDiagnostics.text(this,"error-giveaway-data",Map.of()));}
             statusCard=new StatusCard(this);pluginLogs=new dev.dydiscord.hook.PluginLogs(this);
-            mainValue(()->{ready=true;getLogger().info("DyDiscord "+getDescription().getVersion()+" enabled!");console.attach();chatEvents.register();chat.start();statusCard.refresh();alerts.refresh();activity.refresh();pluginLogs.hookAll();placeholders();startMetrics();return null;});
+            mainValue(()->{ready=true;getLogger().info("DyDiscord "+getDescription().getVersion()+" enabled!");console.attach();chatEvents.register();chat.start();statusCard.refresh();alerts.refresh();activity.refresh();freezeWatch.refresh();pluginLogs.hookAll();placeholders();startMetrics();return null;});
             roles.start();discordGroups.start();if(boosts!=null)boosts.start();updates=new dev.dydiscord.update.UpdateChecker(this);updates.refresh();bot.start();return null;
-        }).exceptionally(e->{initializationFailed=true;warn("startup-failed");error(e);getLogger().severe(ConsoleDiagnostics.text(this,"error-startup",Map.of()));return null;});
+        }).exceptionally(e->{if(closing)return null;initializationFailed=true;warn("startup-failed");error(e);getLogger().severe(ConsoleDiagnostics.text(this,"error-startup",Map.of()));return null;});
         scheduling().globalTimer(()->{if(ready&&!closing)submit(()->{linking.cleanup();return null;});},200,200);
     }
+    /**
+     * Ends within {@link Shutdown#TOTAL_MILLIS}, whatever Discord, SQLite or a worker does. New work is refused first and
+     * workers waiting for this thread are released, so none of them can hold a lock that shutdown needs. Everything that can
+     * wait then runs on helper threads; the last {@link Shutdown#STORAGE_MILLIS} are kept for the data files.
+     */
     @Override public void onDisable(){
-        if(cheatCheck!=null)cheatCheck.close();if(adminWarnings!=null)adminWarnings.close();if(alerts!=null)alerts.close();if(discordGroups!=null)discordGroups.close();if(giveaways!=null)giveaways.close();if(linkRewards!=null)linkRewards.close();
-        if(boosts!=null)boosts.close();
-        closing=true;ready=false;if(roleCommands!=null)roleCommands.close();if(roles!=null)roles.close();if(chat!=null)chat.close();if(statusCard!=null&&configuration.active()!=null)statusCard.offline();if(activity!=null&&configuration.active()!=null)activity.offline();if(bot!=null&&configuration.active()!=null)bot.serverShutdownNotice(dev.dydiscord.chat.ShutdownNotice.stopping(getServer()));if(placeholders!=null){placeholders.unregister();placeholders=null;}if(metrics!=null)metrics.shutdown();if(linking!=null)linking.invalidate();if(console!=null)console.close();
-        if(updates!=null)updates.close();if(bot!=null)bot.stop();io.shutdown();try{if(!io.awaitTermination(5,TimeUnit.SECONDS))io.shutdownNow();}catch(InterruptedException e){Thread.currentThread().interrupt();io.shutdownNow();}
-        if(rewardStore!=null)try{rewardStore.close();}catch(Exception e){error(e);}if(boostStore!=null)try{boostStore.close();}catch(Exception e){error(e);}if(featureStore!=null)try{featureStore.close();}catch(Exception e){error(e);}if(store!=null)try{store.close();}catch(Exception e){error(e);}getLogger().info("DyDiscord disabled!");
+        closing=true;ready=false;Shutdown shutdown=new Shutdown(getLogger(),Shutdown.TOTAL_MILLIS);
+        if(mainWaits!=null)for(var waiting:mainWaits)waiting.completeExceptionally(new RejectedExecutionException());if(bot!=null)bot.cancelLogin();
+        // Bukkit work stays on this thread; none of these calls waits.
+        quietly(()->{if(cheatCheck!=null)cheatCheck.close();});quietly(()->{if(adminWarnings!=null)adminWarnings.close();});quietly(()->{if(alerts!=null)alerts.close();});quietly(()->{if(freezeWatch!=null)freezeWatch.close();});quietly(()->{if(roleCommands!=null)roleCommands.close();});
+        quietly(()->{if(placeholders!=null){placeholders.unregister();placeholders=null;}});quietly(()->{if(metrics!=null)metrics.shutdown();});
+        boolean configured=configuration!=null&&configuration.active()!=null,stopping=dev.dydiscord.chat.ShutdownNotice.stopping(getServer());
+        Runnable card=configured&&statusCard!=null?prepared(statusCard::prepareOffline):null;
+        Map<String,Shutdown.Step> notices=new LinkedHashMap<>();
+        if(card!=null)notices.put("status card",card::run);if(configured&&activity!=null)notices.put("channel topic",activity::offline);if(configured&&bot!=null)notices.put("shutdown notice",()->bot.serverShutdownNotice(stopping));
+        shutdown.all(notices,2500,Shutdown.STORAGE_MILLIS);
+        Map<String,Shutdown.Step> workers=new LinkedHashMap<>();
+        if(giveaways!=null)workers.put("giveaways",giveaways::close);if(roles!=null)workers.put("roles",roles::close);if(discordGroups!=null)workers.put("groups",discordGroups::close);if(linkRewards!=null)workers.put("link rewards",linkRewards::close);
+        if(boosts!=null)workers.put("boost rewards",boosts::close);if(chat!=null)workers.put("chat",chat::close);if(updates!=null)workers.put("updates",updates::close);if(console!=null)workers.put("console relay",console::close);
+        shutdown.all(workers,4000,Shutdown.STORAGE_MILLIS);
+        if(bot!=null)shutdown.run("Discord connection",4500,Shutdown.STORAGE_MILLIS,bot::stop);
+        if(io!=null){io.shutdown();if(!shutdown.run("data worker",2500,Shutdown.STORAGE_MILLIS,()->{if(!io.awaitTermination(2,TimeUnit.SECONDS)){io.shutdownNow();io.awaitTermination(2,TimeUnit.SECONDS);}}))io.shutdownNow();}
+        // Closed last and side by side. A file that cannot be closed in time keeps every committed change in its write-ahead log.
+        Map<String,Shutdown.Step> files=new LinkedHashMap<>();
+        if(rewardStore!=null)files.put("rewards.db",rewardStore::close);if(boostStore!=null)files.put("boosts.db",boostStore::close);if(featureStore!=null)files.put("features.db",featureStore::close);if(store!=null)files.put("dydiscord.db",store::close);
+        shutdown.all(files,Shutdown.STORAGE_MILLIS,0);
+        getLogger().info("DyDiscord disabled!");
     }
-    @EventHandler public void join(PlayerJoinEvent event){Player p=event.getPlayer();sessions.put(p.getUniqueId(),sessionCounter.incrementAndGet());UUID uuid=p.getUniqueId();String name=p.getName();if(updates!=null)updates.notify(p);if(roles!=null)roles.enqueue(uuid);if(discordGroups!=null)discordGroups.enqueue(uuid);if(ready)submit(()->{Optional<Store.Link> link=store.byUuid(uuid);if(link.isPresent()&&!link.get().name().equals(name)){store.updateName(uuid,name);link=store.byUuid(uuid);}link.ifPresent(found->{if(sessions.containsKey(uuid))onlineLinks.put(uuid,found);});return null;}).exceptionally(e->{error(e);return null;});}
+    private void quietly(Runnable step){try{step.run();}catch(RuntimeException|LinkageError failure){error(failure);}}
+    private Runnable prepared(java.util.function.Supplier<Runnable> step){try{return step.get();}catch(RuntimeException|LinkageError failure){return null;}}
+    @EventHandler public void join(PlayerJoinEvent event){Player p=event.getPlayer();sessions.put(p.getUniqueId(),sessionCounter.incrementAndGet());UUID uuid=p.getUniqueId();String name=p.getName();if(updates!=null)updates.notify(p);if(roles!=null)roles.enqueue(uuid);if(discordGroups!=null)discordGroups.enqueue(uuid);if(ready)submit(()->{Optional<Store.Link> link=store.byUuid(uuid);if(link.isPresent()&&!link.get().name().equals(name)){store.updateName(uuid,name);link=store.byUuid(uuid);}link.ifPresent(found->{if(sessions.containsKey(uuid))onlineLinks.put(uuid,found);});if(link.isEmpty())remind(p);return null;}).exceptionally(e->{error(e);return null;});}
+    /** Three seconds after joining, an unlinked player sees how to link; only while linking can work. */
+    private void remind(Player p){if(settings().guard().joinReminder()&&settings().linking()&&bot!=null&&bot.usable())onMain(()->scheduling().entity(p,()->{if(p.isOnline()&&p.hasPermission("dydiscord.link"))message(p,"link-reminder",Map.of());},60));}
     @EventHandler public void providerEnabled(PluginEnableEvent event){if(ready){if(pluginLogs!=null)pluginLogs.hook(event.getPlugin());if(event.getPlugin().getName().equals("PlaceholderAPI"))placeholders();}if(event.getPlugin().getName().equalsIgnoreCase("LuckPerms")){if(roles!=null)roles.provider(new dev.dydiscord.roles.LuckPermsGroups(this));if(discordGroups!=null)discordGroups.writer(new dev.dydiscord.roles.LuckPermsWriter(this));}}
     @EventHandler public void providerDisabled(PluginDisableEvent event){if(discordGroups!=null&&event.getPlugin().getName().equalsIgnoreCase("LuckPerms"))discordGroups.writer(null);if(pluginLogs!=null)pluginLogs.unhook(event.getPlugin());if(event.getPlugin().getName().equals("PlaceholderAPI"))placeholders=null;if(roles!=null&&event.getPlugin().getName().equalsIgnoreCase("LuckPerms"))roles.provider(new dev.dydiscord.roles.GroupProvider(){public boolean available(){return false;}public Result groups(UUID uuid,Map<String,String> context){return Result.unknown("provider-unavailable");}});}
     @EventHandler public void leave(PlayerQuitEvent event){UUID uuid=event.getPlayer().getUniqueId();sessions.remove(uuid);if(onlineLinks!=null)onlineLinks.remove(uuid);if(updates!=null)updates.leave(uuid);if(linking!=null)submit(()->{linking.leave(uuid);return null;});}
@@ -137,7 +166,7 @@ public final class DyDiscord extends JavaPlugin implements Listener {
         }catch(RuntimeException failure){getLogger().warning("bStats could not start: "+failure.getMessage());}
     }
     /** Settings that apply without a restart outside the bot connection. */
-    private void applyIntegrations(){if(discordGroups!=null)discordGroups.refresh();onMain(()->{if(statusCard!=null)statusCard.refresh();if(alerts!=null)alerts.refresh();if(activity!=null)activity.refresh();placeholders();});}
+    private void applyIntegrations(){if(discordGroups!=null)discordGroups.refresh();onMain(()->{if(statusCard!=null)statusCard.refresh();if(alerts!=null)alerts.refresh();if(activity!=null)activity.refresh();if(freezeWatch!=null)freezeWatch.refresh();placeholders();});}
     /** Console notes for Discord -> Minecraft group rules that are skipped; each is logged once until the next reload. */
     private void groupWarning(String key){
         String group=key.substring(key.indexOf(':')+1);
@@ -158,9 +187,16 @@ public final class DyDiscord extends JavaPlugin implements Listener {
         if(closing){result.completeExceptionally(new RejectedExecutionException());return result;}
         try{io.execute(()->{if(closing||System.nanoTime()>deadline){result.completeExceptionally(new TimeoutException());return;}try{result.complete(action.call());}catch(Throwable e){result.completeExceptionally(e);}});}catch(RejectedExecutionException e){result.completeExceptionally(e);}return result;
     }
-    public void onMain(Runnable action){if(closing)return;try{scheduling().global(()->{if(!closing)action.run();});}catch(IllegalStateException e){if(!closing)error(e);}}
+    public void onMain(Runnable action){if(closing)return;try{scheduling().global(()->{if(!closing)action.run();});}catch(IllegalStateException|org.bukkit.plugin.IllegalPluginAccessException e){if(!closing)error(e);}}
+    /** Workers waiting for the server thread; onDisable releases them, because that thread will not run their work any more. */
+    private final Set<CompletableFuture<?>> mainWaits=ConcurrentHashMap.newKeySet();
     public <T> T mainValue(Callable<T> action)throws Exception{
-        if(closing)throw new RejectedExecutionException();CompletableFuture<T> future=new CompletableFuture<>();long deadline=System.nanoTime()+TimeUnit.SECONDS.toNanos(3);onMain(()->{if(future.isDone()||System.nanoTime()>deadline){future.completeExceptionally(new TimeoutException());return;}try{future.complete(action.call());}catch(Exception e){future.completeExceptionally(e);}});try{return future.get(3,TimeUnit.SECONDS);}catch(TimeoutException e){future.cancel(false);throw e;}
+        CompletableFuture<T> future=new CompletableFuture<>();if(mainWaits!=null)mainWaits.add(future);
+        try{
+            if(closing)throw new RejectedExecutionException();long deadline=System.nanoTime()+TimeUnit.SECONDS.toNanos(3);
+            onMain(()->{if(future.isDone()||System.nanoTime()>deadline){future.completeExceptionally(new TimeoutException());return;}try{future.complete(action.call());}catch(Exception e){future.completeExceptionally(e);}});
+            try{return future.get(3,TimeUnit.SECONDS);}catch(TimeoutException e){future.cancel(false);throw e;}
+        }finally{if(mainWaits!=null)mainWaits.remove(future);}
     }
     public boolean validOwner(Linking.Code code)throws Exception{if(code.session()==Linking.OFFLINE)return true;return mainValue(()->{Player p=getServer().getPlayer(code.uuid());return p!=null&&p.isOnline()&&sessions.getOrDefault(code.uuid(),-1L)==code.session()&&p.hasPermission("dydiscord.link");});}
     public boolean sessionValid(Linking.Code code){return code.session()==Linking.OFFLINE||sessions.getOrDefault(code.uuid(),-1L)==code.session();}
@@ -175,6 +211,7 @@ public final class DyDiscord extends JavaPlugin implements Listener {
             if(key.equals("update-available"))component.setClickEvent(new ClickEvent(ClickEvent.Action.OPEN_URL,values.get("url")));
             if(key.equals("panel-link"))component.setClickEvent(new ClickEvent(ClickEvent.Action.OPEN_URL,values.get("url")));
             if(key.equals("link-code")){component.setClickEvent(new ClickEvent(ClickEvent.Action.COPY_TO_CLIPBOARD,values.get("code")));component.setHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT,new net.md_5.bungee.api.chat.hover.content.Text(messages().get(false,language(sender),"copy-code-hint"))));}
+            if(key.equals("link-reminder"))component.setClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND,"/dydiscord "+dev.dydiscord.command.Words.display("link",language(sender))));
             if(key.equals("confirm"))component.setClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND,"/dydiscord "+dev.dydiscord.command.Words.display("confirm",language(sender))+" "+values.get("token")));
             if(key.equals("confirm"))component.setHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT,new net.md_5.bungee.api.chat.hover.content.Text(messages().get(false,language(sender),"confirm-click-hint"))));
             if(key.equals("invite"))component.setHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT,new net.md_5.bungee.api.chat.hover.content.Text(messages().get(false,language(sender),"invite-click-hint"))));

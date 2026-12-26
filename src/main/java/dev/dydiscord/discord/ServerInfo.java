@@ -21,7 +21,7 @@ public final class ServerInfo {
         List<Player> players=new ArrayList<>(server.getOnlinePlayers());
         ChatBridge chat=plugin.chat();int online=0;
         for(Player player:players)if(chat!=null?chat.visible(player):visible(player,players))online++;
-        String version=server.getBukkitVersion().split("-",2)[0];
+        String version=dev.dydiscord.util.Versions.minecraft(server.getBukkitVersion());
         return new Snapshot(plugin.settings().serverName(),version,online,server.getMaxPlayers());
     }
 

@@ -74,5 +74,5 @@ public final class LinkRewardService implements AutoCloseable {
     private static boolean safeName(String name){return name!=null&&name.matches("[A-Za-z0-9_]{1,16}");}
     private static List<String> render(List<String> commands,Store.Link link){return commands.stream().map(command->command.replace("{player}",link.name()).replace("{uuid}",link.uuid().toString())).toList();}
     private synchronized void warn(){Instant now=clock.instant();if(!now.isBefore(lastWarning.plusSeconds(30))){lastWarning=now;host.warning("Link reward processing is incomplete; uncertain commands are never replayed (values withheld).");}}
-    @Override public void close(){closed=true;worker.shutdownNow();for(var result:pending)result.complete(Result.UNKNOWN);pending.clear();}
+    @Override public void close(){closed=true;worker.shutdownNow();for(var result:pending)result.complete(Result.UNKNOWN);pending.clear();PluginThreads.finish(worker);}
 }

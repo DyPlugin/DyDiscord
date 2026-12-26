@@ -44,14 +44,19 @@ public final class StatusCard {
         Snapshot snapshot=new Snapshot(ServerInfo.capture(plugin),tps());
         plugin.submit(()->{try{publish(snapshot,true);}finally{publishing.set(false);}return null;}).exceptionally(e->{publishing.set(false);plugin.error(e);return null;});
     }
-    /** Marks the card offline during a normal shutdown, within two seconds. */
-    public void offline(){
-        cancel();if(plugin.settings()==null||!plugin.settings().integrations().statusCard()||plugin.bot()==null||!plugin.bot().usable())return;
-        Snapshot snapshot;try{snapshot=new Snapshot(ServerInfo.capture(plugin),-1);}catch(RuntimeException e){return;}
-        var worker=Executors.newSingleThreadExecutor(dev.dydiscord.util.PluginThreads.factory("DyDiscord-status-card"));
-        try{worker.submit(()->{publish(snapshot,false);return null;}).get(2,TimeUnit.SECONDS);}
-        catch(Exception failure){plugin.getLogger().info("The status card could not be marked offline before shutdown.");}
-        finally{worker.shutdownNow();}
+    /**
+     * Marks the card offline during a normal shutdown. Call on the main thread, which reads the server state here;
+     * the returned task does the Discord edit within two seconds and may run anywhere. Null when there is no card.
+     */
+    public Runnable prepareOffline(){
+        cancel();if(plugin.settings()==null||!plugin.settings().integrations().statusCard()||plugin.bot()==null||!plugin.bot().usable())return null;
+        Snapshot snapshot;try{snapshot=new Snapshot(ServerInfo.capture(plugin),-1);}catch(RuntimeException e){return null;}
+        return ()->{
+            var worker=Executors.newSingleThreadExecutor(dev.dydiscord.util.PluginThreads.factory("DyDiscord-status-card"));
+            try{worker.submit(()->{publish(snapshot,false);return null;}).get(2,TimeUnit.SECONDS);}
+            catch(Exception failure){plugin.getLogger().info("The status card could not be marked offline before shutdown.");}
+            finally{worker.shutdownNow();}
+        };
     }
     private void publish(Snapshot snapshot,boolean online)throws Exception{
         String channelId=plugin.settings().integrations().statusChannel();TextChannel channel=plugin.bot().channel(channelId);

@@ -301,3 +301,13 @@ status-card-uptime: "Çalışma süresi"
 # Status card uptime label.
 whois-title: "Oyuncu sorgusu"
 # Heading of the private /whois reply.
+link-account-too-new: "Bu Discord hesabı çok yeni. Eşlemek için hesabın en az {days} günlük olması gerekir. Kodunuz geçerli kalır."
+# Private reply when linking.min-discord-account-age-days refuses an account; keep {days}.
+staff-alert: "**{source}**: {text}"
+# Alert from another plugin; keep {source} and {text}.
+alert-freeze: "🧊 Sunucu **{seconds}** saniyedir yanıt vermiyor."
+# Freeze alert of alerts.freeze-seconds; keep {seconds}.
+alert-recovered: "✅ Sunucu **{seconds}** saniye sonra yeniden yanıt veriyor."
+# Sent when the server ticks again after a freeze alert; keep {seconds}.
+ticket-transcript: "📄 **{title}**: {count} mesajlık döküm."
+# Text above the ticket transcript file; keep {title} and {count}.

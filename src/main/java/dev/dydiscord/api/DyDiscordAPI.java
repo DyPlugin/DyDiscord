@@ -8,7 +8,7 @@ import java.util.*;
 import java.util.concurrent.CompletableFuture;
 
 /**
- * Read-only access to DyDiscord account links for other plugins.
+ * Account links for other plugins, read-only, and staff alerts in Discord.
  * Lookups for online players are answered from memory; other lookups run on DyDiscord's storage thread.
  * Listen to {@link dev.dydiscord.api.event.AccountLinkEvent} and {@link dev.dydiscord.api.event.AccountUnlinkEvent} for changes.
  */
@@ -34,6 +34,15 @@ public final class DyDiscordAPI {
         Objects.requireNonNull(discordId);DyDiscord plugin=plugin();if(plugin==null||!plugin.ready())return CompletableFuture.failedFuture(new IllegalStateException("DyDiscord is unavailable"));
         return plugin.submit(()->plugin.store().byDiscord(discordId).map(DyDiscordAPI::account));
     }
+    /**
+     * Posts a short notice in the staff alerts channel (staff-alerts in bot.yml, off by default). Safe on any thread and never
+     * waits: it only queues the message. Formatting and mentions in both texts are escaped; the source is cut at 32 and the
+     * text at 500 characters.
+     * @param source the plugin or system that reports, for example its plugin name
+     * @return true when the alert was queued; false when the bot is not connected, the feature is off, no channel is set, a
+     *         text is blank, or the source sent 10 alerts (all sources together 30) in the last minute
+     */
+    public static boolean sendStaffAlert(String source,String text){DyDiscord plugin=plugin();return plugin!=null&&plugin.staffAlerts()!=null&&plugin.staffAlerts().offer(source,text);}
     public static Account account(Store.Link link){return new Account(link.uuid(),link.name(),link.discord(),link.discordName(),link.linkedAt());}
     private static DyDiscord plugin(){return Bukkit.getPluginManager().getPlugin("DyDiscord") instanceof DyDiscord plugin&&plugin.isEnabled()?plugin:null;}
 }

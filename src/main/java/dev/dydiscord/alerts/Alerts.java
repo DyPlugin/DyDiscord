@@ -14,7 +14,7 @@ import java.util.*;
  * every 30 seconds on the global thread; each kind of alert waits at least cooldown-minutes before it is sent again.
  */
 public final class Alerts {
-    public enum Kind {TPS,MEMORY,PLAYERS}
+    public enum Kind {TPS,MEMORY,PLAYERS,FREEZE}
     public record Reading(double tps,long usedBytes,long maxBytes,int players) {}
     public record Alert(Kind kind,String key,Map<String,String> values,int color) {}
     /** Two readings in a row, 30 seconds apart. */
@@ -57,11 +57,15 @@ public final class Alerts {
     private boolean ready(Kind kind,FeatureSettings.Alerts settings,Instant now){Instant previous=sent.get(kind);return previous==null||!now.isBefore(previous.plusSeconds(settings.cooldownMinutes()*60L));}
     /** I/O worker: posts one alert card, mentioning only the configured role. Skipped without channel access. */
     void post(FeatureSettings.Alerts settings,Alert alert)throws Exception{
-        var bot=plugin.bot();if(bot==null||!bot.usable()||settings.channel().isEmpty())return;
-        TextChannel channel=bot.channel(settings.channel());
+        if(plugin.bot()!=null)post(plugin,settings.channel(),settings.pingRole(),plugin.bot().text(alert.key(),alert.values()),alert.color());
+    }
+    /** Posts a staff card, mentioning only the given role; blocks on Discord, so never on the server thread. */
+    static void post(DyDiscord plugin,String channelId,String role,String text,int color)throws Exception{
+        var bot=plugin.bot();if(bot==null||!bot.usable()||channelId.isEmpty())return;
+        TextChannel channel=bot.channel(channelId);
         if(!channel.getGuild().getSelfMember().hasPermission(channel,Permission.VIEW_CHANNEL,Permission.MESSAGE_SEND))return;
-        String role=settings.pingRole();String body=(role.isEmpty()?"":"<@&"+role+">\n")+bot.text(alert.key(),alert.values());
-        var message=new MessageCreateBuilder().setComponents(Cards.log(body,alert.color(),"",plugin.clock().instant())).useComponentsV2().setAllowedMentions(List.of());if(!role.isEmpty())message.mentionRoles(role);
+        String body=(role.isEmpty()?"":"<@&"+role+">\n")+text;
+        var message=new MessageCreateBuilder().setComponents(Cards.log(body,color,"",plugin.clock().instant())).useComponentsV2().setAllowedMentions(List.of());if(!role.isEmpty())message.mentionRoles(role);
         bot.await(channel.sendMessage(message.build()));
     }
 }

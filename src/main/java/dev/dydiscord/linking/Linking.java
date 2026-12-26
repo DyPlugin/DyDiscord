@@ -47,12 +47,16 @@ public final class Linking {
     }
     public synchronized Optional<Code> inspect(String input){cleanup();if(input==null||!input.matches("[A-HJ-NP-Z2-9]{6,16}"))return Optional.empty();return Optional.ofNullable(find(digest(input)));}
     private Code find(String hash){for(Code c:codes.values())if(MessageDigest.isEqual(c.digest.getBytes(java.nio.charset.StandardCharsets.US_ASCII),hash.getBytes(java.nio.charset.StandardCharsets.US_ASCII)))return c;return null;}
+    /** Every Discord ID holds its creation time: milliseconds since 2015 above the lowest 22 bits. */
+    static Instant created(String discordId){return Instant.ofEpochMilli((Long.parseUnsignedLong(discordId)>>>22)+1_420_070_400_000L);}
     public synchronized Store.Link redeem(String input,String discord,Settings settings,boolean contextValid,Predicate<Code> ownerValid)throws Exception{
         return redeem(input,discord,"",settings,contextValid,ownerValid);
     }
     public synchronized Store.Link redeem(String input,String discord,String discordName,Settings settings,boolean contextValid,Predicate<Code> ownerValid)throws Exception{
         cleanup();Instant now=clock.instant();
         if(!contextValid||!Settings.snowflake(discord)||!settings.linking())throw new Rejected("invalid-code");
+        // A young account is refused before the code is looked at, so the code stays valid and no attempt is counted.
+        int days=settings.guard().accountAgeDays();if(days>0&&created(discord).plus(Duration.ofDays(days)).isAfter(now))throw new Rejected("link-account-too-new",Map.of("days",Integer.toString(days)));
         if(attempts.size()>=4096&&!attempts.containsKey(discord))throw new Rejected("rate-limit");
         Deque<Instant> local=attempts.computeIfAbsent(discord,k->new ArrayDeque<>());prune(local,now.minusSeconds(settings.attemptWindow()));prune(global,now.minusSeconds(300));
         if(local.size()>=settings.attempts()||global.size()>=1000)throw new Rejected("rate-limit");

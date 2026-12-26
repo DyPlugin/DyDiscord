@@ -68,7 +68,7 @@ public final class ChatBridge implements AutoCloseable {
     public boolean publicDeath(Player player,String death){
         if(!visible(player)||player.getKiller()!=null&&!visible(player.getKiller()))return false;
         var board=player.getScoreboard();var team=board==null?null:board.getEntryTeam(player.getName());if(team!=null&&team.getOption(org.bukkit.scoreboard.Team.Option.DEATH_MESSAGE_VISIBILITY)!=org.bukkit.scoreboard.Team.OptionStatus.ALWAYS)return false;
-        String reason=ChatText.plain(death,1200);for(Player participant:plugin.getServer().getOnlinePlayers())if(!visible(participant)&&reason.contains(participant.getName()))return false;return true;
+        String reason=ChatText.plain(death,1200);for(Player participant:plugin.getServer().getOnlinePlayers())if(reason.contains(participant.getName())&&!visible(participant))return false;return true;
     }
     public void minecraft(Player player,String message){minecraft(player,message,capture());}
     void minecraft(Player player,String message,Context context){if(outboundPaused||!current(context)||!context.settings().chat().toDiscord()||!player.isOnline()||!visible(player)||muted(player)||!player.hasPermission("dydiscord.chat.send"))return;String content=ChatText.plain(message,800);if(content.isEmpty()||ChatText.blocked(content,context.settings().chat().blockedWords())||!outgoingRate.admit(player.getUniqueId().toString()))return;String rank=ranks.rank(player),text=ChatText.discord(template("chat-to-discord"),rank,player.getName(),content);

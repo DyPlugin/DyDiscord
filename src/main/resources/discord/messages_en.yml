@@ -301,3 +301,13 @@ status-card-uptime: "Uptime"
 # Status card uptime label.
 whois-title: "Player lookup"
 # Heading of the private /whois reply.
+link-account-too-new: "This Discord account is too new. It must be at least {days} days old to be linked. Your code stays valid."
+# Private reply when linking.min-discord-account-age-days refuses an account; keep {days}.
+staff-alert: "**{source}**: {text}"
+# Alert from another plugin; keep {source} and {text}.
+alert-freeze: "🧊 The server has not responded for **{seconds}** seconds."
+# Freeze alert of alerts.freeze-seconds; keep {seconds}.
+alert-recovered: "✅ The server responds again after **{seconds}** seconds."
+# Sent when the server ticks again after a freeze alert; keep {seconds}.
+ticket-transcript: "📄 **{title}**: transcript with {count} messages."
+# Text above the ticket transcript file; keep {title} and {count}.

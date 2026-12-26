@@ -52,29 +52,61 @@ public final class Bot {
     public StaffNotices staff(){return staff;}public TicketThreads tickets(){return tickets;}
     JDA client(){return jda;}
     public Bot(DyDiscord plugin)throws Exception{this.plugin=plugin;staff=new StaffNotices(plugin,this);tickets=new TicketThreads(plugin,this);panel=new PanelService(plugin.store());prefixLimit=new IngressLimit(plugin.clock());interactionLimit=new IngressLimit(plugin.clock());modalLimit=new IngressLimit(plugin.clock());}
-    public State state(){return state;}public long generation(){return generation.get();}public Settings applied(){return applied;}public boolean usable(){return jda!=null&&jda.getStatus()==JDA.Status.CONNECTED&&!activeLanguage.isEmpty()&&(state==State.CONNECTED||state==State.DEGRADED);}public PanelService panel(){return panel;}public boolean content(){return content;}
+    public State state(){return state;}public long generation(){return generation.get();}public Settings applied(){return applied;}public boolean usable(){JDA client=jda;return client!=null&&client.getStatus()==JDA.Status.CONNECTED&&!activeLanguage.isEmpty()&&(state==State.CONNECTED||state==State.DEGRADED);}public PanelService panel(){return panel;}public boolean content(){return content;}
     public boolean alive(long g){return generation.get()==g&&plugin.ready()&&jda!=null;}
     public void start(){synchronized(lifecycle){startLocked();}}
-    public void connectIfConfigured(){Settings s=plugin.settings();if(s.botEnabled()&&jda==null&&!s.token().isBlank()&&!s.guild().isEmpty())start();}
+    public void connectIfConfigured(){Settings s=plugin.settings();if(s.botEnabled()&&jda==null&&!connecting()&&!s.token().isBlank()&&!s.guild().isEmpty())start();}
     public boolean restartRequired(){return jda!=null&&applied!=null&&applied.needsRestart(plugin.settings());}
     private synchronized void startLocked(){
         if(!plugin.ready())return;
         Settings s=plugin.settings();if(!s.botEnabled()){state=State.DISABLED;plugin.getLogger().info("Discord bot is disabled. Configure bot.yml to connect.");return;}
         if(s.token().isBlank()||s.guild().isEmpty()){state=State.FAILED;plugin.warn("setup-bot-unavailable");return;}
-        if(jda!=null)return;applied=s;activeLanguage="";state=State.STARTING;long g=generation.incrementAndGet();
+        if(jda!=null||connecting())return;applied=s;activeLanguage="";state=State.STARTING;long g=generation.incrementAndGet();
         content=s.contentIntentRequested();members=s.memberIntentRequested();connect(s,g,content);
     }
     private void connect(Settings s,long g,boolean withContent){
         try{
             // Guild message events are only useful with their text; without it they are not requested at all, which keeps a busy guild's traffic off the bot.
             EnumSet<GatewayIntent> intents=EnumSet.noneOf(GatewayIntent.class);if(withContent){intents.add(GatewayIntent.GUILD_MESSAGES);intents.add(GatewayIntent.MESSAGE_CONTENT);}if(members)intents.add(GatewayIntent.GUILD_MEMBERS);if(s.moderation().banFromDiscord())intents.add(GatewayIntent.GUILD_MODERATION);
-            jda=JDABuilder.createLight(s.token(),intents).setEnableShutdownHook(false).setAutoReconnect(true).setRequestTimeoutRetry(false)
+            jda=login(JDABuilder.createLight(s.token(),intents).setEnableShutdownHook(false).setAutoReconnect(true).setRequestTimeoutRetry(false)
                 .setHttpClientBuilder(new okhttp3.OkHttpClient.Builder().connectTimeout(4,TimeUnit.SECONDS).readTimeout(8,TimeUnit.SECONDS).callTimeout(10,TimeUnit.SECONDS))
-                .addEventListeners(new Events(g)).build();
-            plugin.console().buffer().token(s.token());
-        }catch(Exception e){jda=null;state=State.FAILED;plugin.warn("setup-connection-failed");plugin.error(e);}
+                .addEventListeners(new Events(g)),g);
+            if(jda!=null)plugin.console().buffer().token(s.token());
+        }catch(CancellationException stopped){jda=null;state=State.FAILED;}
+        catch(Exception e){jda=null;state=State.FAILED;plugin.warn("setup-connection-failed");plugin.error(e);}
     }
+    /** How long the I/O worker waits for a login; the HTTP call itself ends after ten seconds, a rate limit does not. */
+    long loginMillis=15_000;
+    private volatile CompletableFuture<JDA> login;
+    /** Session whose login is still waiting for Discord after loginMillis; the client is adopted when it arrives. */
+    private volatile long waitingLogin=-1;
+    private boolean connecting(){return waitingLogin==generation.get();}
+    /**
+     * JDA's build() waits for the token check with no time limit, and a rate limit can hold it for many minutes. It runs on
+     * its own daemon thread, so the caller, which holds the lifecycle lock, waits for a fixed time and stop() can end the
+     * wait at once. Null means Discord has not answered yet: the lock is free again and the bot connects when it does.
+     */
+    private JDA login(JDABuilder builder,long g)throws Exception{
+        CompletableFuture<JDA> pending=new CompletableFuture<>();login=pending;
+        if(!plugin.ready())throw new CancellationException("DyDiscord is stopping");
+        dev.dydiscord.util.PluginThreads.factory("DyDiscord-login").newThread(()->{
+            try{JDA client=builder.build();if(!pending.complete(client))adopt(client,g);}
+            catch(Throwable failure){if(!pending.completeExceptionally(failure))late(failure,g);}
+        }).start();
+        try{return pending.get(loginMillis,TimeUnit.MILLISECONDS);}
+        catch(ExecutionException failure){if(failure.getCause() instanceof Exception cause)throw cause;throw failure;}
+        catch(TimeoutException slow){waitingLogin=g;if(!pending.cancel(false)){waitingLogin=-1;return pending.get();}plugin.warn("setup-login-waiting");return null;}
+        finally{login=null;}
+    }
+    private void adopt(JDA client,long g){
+        synchronized(this){if(generation()==g&&jda==null&&plugin.ready()){waitingLogin=-1;jda=client;plugin.console().buffer().token(applied.token());return;}}
+        client.removeEventListener(client.getRegisteredListeners().toArray());client.shutdownNow();
+    }
+    private void late(Throwable failure,long g){synchronized(this){if(generation()!=g||!plugin.ready())return;waitingLogin=-1;state=State.FAILED;}plugin.warn("setup-connection-failed");plugin.error(failure);}
+    /** Ends a running connection attempt without taking any lock. */
+    public void cancelLogin(){CompletableFuture<JDA> pending=login;if(pending!=null)pending.cancel(false);}
     public void stop(){
+      cancelLogin();
       synchronized(lifecycle){
         final JDA old;final long stopped;
         synchronized(this){

@@ -31,6 +31,10 @@ linking:
   # Players without a linked Discord account cannot join; the kick screen shows their linking code. Needs a connected bot.
   require-bypass-ops: true
   # Server operators may join without a linked account.
+  min-discord-account-age-days: 0
+  # Refuse to link Discord accounts younger than this many days (0-365); 0 turns it off. The code stays valid.
+  join-reminder: false
+  # Tell unlinked players how to link three seconds after they join, while the bot is connected.
 updates:
 # Optional version notices from the public Modrinth project dydiscord.
   notify: both

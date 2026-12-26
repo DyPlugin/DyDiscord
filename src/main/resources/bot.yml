@@ -223,6 +223,8 @@ tickets:
   # Optional staff role mentioned in each new ticket thread, quoted as text.
   cooldown-seconds: 60
   # Wait between new tickets from the same player, in seconds (0-3600). Adding to an open ticket has no wait.
+  transcript-channel-id: ""
+  # Channel for a text file of the last 1000 messages when a player closes a ticket; blank turns it off. Must differ from the console, panel and chat channels. Needs Attach Files.
 alerts:
 # Server health alerts posted to a staff channel; a blank channel disables them. Reload applies.
   channel-id: ""
@@ -237,6 +239,16 @@ alerts:
   # Minimum minutes between two alerts of the same kind (5-1440).
   ping-role-id: ""
   # Optional role mentioned with each alert, quoted as text.
+  freeze-seconds: 0
+  # Alert when the server thread has not ticked for this many seconds (10-600) while players are online, and again when it continues; 0 turns it off.
+staff-alerts:
+# Short staff notices that other plugins send through the DyDiscord API, for example DyMarket. Reload applies.
+  enabled: false
+  # Accept alerts from other plugins; each plugin may send ten a minute, all together thirty.
+  channel-id: ""
+  # Private staff text channel ID, quoted as text; blank refuses every alert. Must differ from the console, panel and chat channels.
+  ping-role-id: ""
+  # Optional role mentioned with each staff alert, quoted as text.
 whois:
 # Discord /whois <player>: linked account and last seen, for staff only. Turning it on or off needs a bot restart.
   enabled: false

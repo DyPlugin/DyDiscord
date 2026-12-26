@@ -301,3 +301,13 @@ status-card-uptime: "Laufzeit"
 # Status card uptime label.
 whois-title: "Spielersuche"
 # Heading of the private /whois reply.
+link-account-too-new: "Dieses Discord-Konto ist zu neu. Es muss mindestens {days} Tage alt sein, um verknüpft zu werden. Dein Code bleibt gültig."
+# Private reply when linking.min-discord-account-age-days refuses an account; keep {days}.
+staff-alert: "**{source}**: {text}"
+# Alert from another plugin; keep {source} and {text}.
+alert-freeze: "🧊 Der Server reagiert seit **{seconds}** Sekunden nicht."
+# Freeze alert of alerts.freeze-seconds; keep {seconds}.
+alert-recovered: "✅ Der Server reagiert nach **{seconds}** Sekunden wieder."
+# Sent when the server ticks again after a freeze alert; keep {seconds}.
+ticket-transcript: "📄 **{title}**: Protokoll mit {count} Nachrichten."
+# Text above the ticket transcript file; keep {title} and {count}.

@@ -12,7 +12,7 @@ import java.util.*;
  * built as embeds where that is convenient and tested, then turned into containers here.
  */
 public final class Cards {
-    public static final int BLURPLE=0x5865F2,CONSOLE=0x4F545C;
+    public static final int BLURPLE=0x5865F2,CONSOLE=0x4F545C,AMBER=0xFFAA00;
     /** Discord allows 4000 characters of text per V2 message; stay safely below it. */
     private static final int LIMIT=3900;
     private Cards(){}
