@@ -124,6 +124,6 @@ boolean queued = DyDiscordAPI.sendStaffAlert("MyShop", "Alex sold 64 diamonds fo
 
 ## Source and support
 
-[Documentation](https://github.com/DyPlugin/DyDiscord#readme) · [Türkçe rehber](https://github.com/DyPlugin/DyDiscord/blob/main/docs/README.tr.md) · [Report an issue](https://github.com/DyPlugin/DyDiscord/issues) · [Discord support](https://discord.gg/dyhub) · [License](https://github.com/DyPlugin/DyDiscord/blob/main/LICENSE)
+[Documentation](https://github.com/DyPlugin/DyDiscord#readme) · [Türkçe rehber](https://github.com/DyPlugin/DyDiscord/blob/main/docs/README.tr.md) · [Report an issue](https://github.com/DyPlugin/DyDiscord/issues) · [Discord support](https://discord.gg/wNCAaDpzve) · [License](https://github.com/DyPlugin/DyDiscord/blob/main/LICENSE)
 
 **By Claww / DyPlugin.**
